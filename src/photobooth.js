@@ -35,12 +35,7 @@ const newEditState = () => ({
   filter: 'none',
   frame: 0,
   showText: true,
-  stickers: [],
-  strokes: [],
-  sel: null,
   tab: 'layout',
-  color: '#FFFFFF',
-  size: 10,
 });
 let editor = newEditState();
 
@@ -439,11 +434,7 @@ const FRAMES = () => [
   ['#1D1D1F', 'Hitam', '#FFFFFF'],
   [accent(), 'Aksen', '#FFFFFF'],
 ];
-const STICKERS = ['💍', '❤️', '💕', '✨', '🥂', '🎉', '👑', '💐', '🌸', '🕊️', '😘', '😎', '🎀', '💒', '⭐', '🥳'];
-const COLORS = ['#FFFFFF', '#1D1D1F', '#FF3B30', '#FF9F0A', '#34C759', '#0A84FF', '#AF52DE'];
-const SIZES = [5, 10, 18];
 const FONT = '-apple-system, BlinkMacSystemFont, "SF Pro Display", "Segoe UI", system-ui, sans-serif';
-const EMOJI_FONT = '"Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", sans-serif';
 // Admin-made templates for the active couple (loaded when the Edit page opens)
 let templateLayouts = {};
 const currentLayout = () => LAYOUTS[editor.layout] || templateLayouts[editor.layout] || LAYOUTS.grid;
@@ -573,34 +564,6 @@ function renderBase(ctx, lay, scale = 1, filterKey = editor.filter) {
   }
   ctx.restore();
 }
-function renderStrokes(ctx, lay, scale = 1) {
-  ctx.save();
-  ctx.lineCap = 'round';
-  ctx.lineJoin = 'round';
-  for (const st of editor.strokes) {
-    ctx.strokeStyle = st.color;
-    ctx.lineWidth = st.w * lay.W * scale;
-    ctx.beginPath();
-    st.pts.forEach(([x, y], k) =>
-      k ? ctx.lineTo(x * lay.W * scale, y * lay.H * scale) : ctx.moveTo(x * lay.W * scale, y * lay.H * scale),
-    );
-    if (st.pts.length === 1) ctx.lineTo(st.pts[0][0] * lay.W * scale + 0.1, st.pts[0][1] * lay.H * scale);
-    ctx.stroke();
-  }
-  ctx.restore();
-}
-function renderStickers(ctx, lay, scale = 1) {
-  for (const s of editor.stickers) {
-    ctx.save();
-    ctx.translate(s.x * lay.W * scale, s.y * lay.H * scale);
-    ctx.rotate((s.rot * Math.PI) / 180);
-    ctx.font = `${s.size * lay.W * scale}px ${EMOJI_FONT}`;
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    ctx.fillText(s.ch, 0, 0);
-    ctx.restore();
-  }
-}
 
 /* ---- Preview ---- */
 function fitStage() {
@@ -611,13 +574,12 @@ function fitStage() {
   box.style.width = Math.floor(lay.W * k) + 'px';
   box.style.height = Math.floor(lay.H * k) + 'px';
   const dpr = Math.min(2, window.devicePixelRatio || 1);
-  for (const id of ['peCanvas', 'peDraw', 'peQr']) {
+  for (const id of ['peCanvas', 'peQr']) {
     const c = $(id);
     c.width = Math.round(lay.W * k * dpr);
     c.height = Math.round(lay.H * k * dpr);
   }
   redraw();
-  placeStickers();
 }
 const previewScale = () => $('peCanvas').width / currentLayout().W;
 function redraw() {
@@ -625,7 +587,6 @@ function redraw() {
     ctx = c.getContext('2d');
   ctx.clearRect(0, 0, c.width, c.height);
   renderBase(ctx, currentLayout(), previewScale());
-  redrawInk();
   redrawQr();
 }
 /* QR preview: when this photo will be printed with a QR (printing on, QR download on, the layout has a
@@ -649,13 +610,6 @@ function redrawQr() {
   ctx.clearRect(0, 0, c.width, c.height);
   if (qrPreview) drawPrintQr(ctx, lay.tpl ? lay.prepared.tpl.qr : lay.qr, SAMPLE_QR_LINK, previewScale());
 }
-function redrawInk() {
-  const c = $('peDraw'),
-    ctx = c.getContext('2d');
-  ctx.clearRect(0, 0, c.width, c.height);
-  renderStrokes(ctx, currentLayout(), previewScale());
-}
-
 /* ---- Panel options ---- */
 function mini(lay) {
   const c = document.createElement('canvas'),
@@ -695,8 +649,7 @@ function buildPanel() {
   // The Filter tab is hidden when the template locks its filter (only one option)
   const filterTab = document.querySelector('#peTabs .pe-tab[data-tab="filter"]');
   if (filterTab) filterTab.style.display = filterList.length > 1 ? '' : 'none';
-  if (filterList.length < 2 && editor.tab === 'filter')
-    setTab(Object.keys(layoutChoices()).length > 1 ? 'layout' : 'sticker');
+  if (filterList.length < 2 && editor.tab === 'filter') setTab('layout');
   for (const [key, templateName, f] of filterList) {
     const name = key === 'tpl' ? templateName : t('filter.' + key);
     const c = document.createElement('canvas');
@@ -724,43 +677,6 @@ function buildPanel() {
       buildPanel();
     }),
   );
-
-  const sl = $('peStickerList');
-  if (!sl.childElementCount)
-    for (const ch of STICKERS) {
-      const b = document.createElement('button');
-      b.className = 'pe-stk';
-      b.textContent = ch;
-      b.style.fontFamily = EMOJI_FONT;
-      b.onclick = () => addSticker(ch);
-      sl.appendChild(b);
-    }
-
-  const cl = $('peColors');
-  cl.innerHTML = '';
-  for (const col of [...COLORS, accent()]) {
-    const b = document.createElement('button');
-    b.className = 'pe-dot' + (editor.color === col ? ' on' : '');
-    b.style.background = col;
-    b.setAttribute('aria-label', 'Warna ' + col);
-    b.onclick = () => {
-      editor.color = col;
-      buildPanel();
-    };
-    cl.appendChild(b);
-  }
-  const sz = $('peSizes');
-  sz.innerHTML = '';
-  for (const s of SIZES) {
-    const b = document.createElement('button');
-    b.className = 'pe-size' + (editor.size === s ? ' on' : '');
-    b.innerHTML = `<i style="width:${s + 4}px;height:${s + 4}px"></i>`;
-    b.onclick = () => {
-      editor.size = s;
-      buildPanel();
-    };
-    sz.appendChild(b);
-  }
 }
 function setTab(tab) {
   editor.tab = tab;
@@ -768,128 +684,6 @@ function setTab(tab) {
     .querySelectorAll('#peTabs .pe-tab')
     .forEach(button => button.classList.toggle('on', button.dataset.tab === tab));
   document.querySelectorAll('#editphoto .pe-pane').forEach(p => p.classList.toggle('on', p.dataset.pane === tab));
-  $('peBox').classList.toggle('drawing', tab === 'draw');
-  if (tab === 'draw') select(null);
-}
-
-/* ---- Stickers ---- */
-let stickerSeq = 0;
-function addSticker(ch) {
-  const s = { id: ++stickerSeq, ch, x: 0.5, y: 0.4 + (editor.stickers.length % 5) * 0.04, size: 0.14, rot: 0 };
-  editor.stickers.push(s);
-  select(s.id);
-  resetIdle();
-}
-const selected = () => editor.stickers.find(s => s.id === editor.sel);
-function select(id) {
-  editor.sel = id;
-  placeStickers();
-}
-function placeStickers() {
-  const box = $('peStickers'),
-    bw = $('peBox').getBoundingClientRect().width;
-  box.innerHTML = '';
-  for (const s of editor.stickers) {
-    const el = document.createElement('div');
-    el.className = 'pe-sticker' + (s.id === editor.sel ? ' sel' : '');
-    el.textContent = s.ch;
-    el.dataset.id = s.id;
-    el.style.fontFamily = EMOJI_FONT;
-    el.style.left = s.x * 100 + '%';
-    el.style.top = s.y * 100 + '%';
-    el.style.fontSize = s.size * bw + 'px';
-    el.style.setProperty('--r', s.rot + 'deg');
-    attachGestures(el, s);
-    box.appendChild(el);
-  }
-}
-// Move with one finger, resize & rotate with two
-function attachGestures(el, s) {
-  const pts = new Map();
-  let start = null;
-  const snapshot = () => {
-    const p = [...pts.values()],
-      two = p.length >= 2;
-    return {
-      x: s.x,
-      y: s.y,
-      size: s.size,
-      rot: s.rot,
-      d: two ? Math.hypot(p[1].x - p[0].x, p[1].y - p[0].y) : 0,
-      a: two ? Math.atan2(p[1].y - p[0].y, p[1].x - p[0].x) : 0,
-      mid: two ? { x: (p[0].x + p[1].x) / 2, y: (p[0].y + p[1].y) / 2 } : p[0],
-    };
-  };
-  el.addEventListener('pointerdown', e => {
-    e.stopPropagation();
-    el.setPointerCapture(e.pointerId);
-    pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
-    if (editor.sel !== s.id) {
-      editor.sel = s.id;
-      document.querySelectorAll('.pe-sticker').forEach(x => x.classList.toggle('sel', Number(x.dataset.id) === s.id));
-    }
-    start = snapshot();
-    resetIdle();
-  });
-  el.addEventListener('pointermove', e => {
-    if (!pts.has(e.pointerId) || !start) return;
-    pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
-    const r = $('peBox').getBoundingClientRect(),
-      now = snapshot();
-    if (pts.size >= 2 && !start.d) start = { ...now, x: s.x, y: s.y }; // second finger just touched
-    s.x = Math.min(1, Math.max(0, start.x + (now.mid.x - start.mid.x) / r.width));
-    s.y = Math.min(1, Math.max(0, start.y + (now.mid.y - start.mid.y) / r.height));
-    if (pts.size >= 2 && start.d) {
-      s.size = Math.min(0.6, Math.max(0.04, (start.size * now.d) / start.d));
-      s.rot = start.rot + ((now.a - start.a) * 180) / Math.PI;
-      el.style.fontSize = s.size * r.width + 'px';
-      el.style.setProperty('--r', s.rot + 'deg');
-    }
-    el.style.left = s.x * 100 + '%';
-    el.style.top = s.y * 100 + '%';
-  });
-  const up = e => {
-    pts.delete(e.pointerId);
-    start = pts.size ? snapshot() : null;
-  };
-  el.addEventListener('pointerup', up);
-  el.addEventListener('pointercancel', up);
-}
-function tweakSticker(fn) {
-  const s = selected();
-  if (!s) {
-    setNotice(t('pb.pickSticker'), 4000);
-    return;
-  }
-  fn(s);
-  placeStickers();
-}
-
-/* ---- Drawing ---- */
-function attachDrawing() {
-  const c = $('peDraw');
-  let cur = null;
-  const pos = e => {
-    const r = c.getBoundingClientRect();
-    return [(e.clientX - r.left) / r.width, (e.clientY - r.top) / r.height];
-  };
-  c.addEventListener('pointerdown', e => {
-    c.setPointerCapture(e.pointerId);
-    cur = { color: editor.color, w: editor.size / 1200, pts: [pos(e)] };
-    editor.strokes.push(cur);
-    redrawInk();
-    resetIdle();
-  });
-  c.addEventListener('pointermove', e => {
-    if (!cur) return;
-    cur.pts.push(pos(e));
-    redrawInk();
-  });
-  const end = () => {
-    cur = null;
-  };
-  c.addEventListener('pointerup', end);
-  c.addEventListener('pointercancel', end);
 }
 
 async function openEdit() {
@@ -907,7 +701,7 @@ async function openEdit() {
     button.style.display = visibleTabs[button.dataset.tab] === false ? 'none' : '';
   });
   if (!editor.tab || visibleTabs[editor.tab] === false)
-    editor.tab = ['layout', 'filter', 'sticker'].find(x => visibleTabs[x] !== false);
+    editor.tab = ['layout', 'filter', 'frame'].find(x => visibleTabs[x] !== false);
   show('editphoto');
   buildPanel();
   setTab(editor.tab || 'layout');
@@ -941,8 +735,6 @@ async function finishEdit() {
   out.height = lay.H;
   const ctx = out.getContext('2d');
   renderBase(ctx, lay);
-  renderStrokes(ctx, lay);
-  renderStickers(ctx, lay);
   const preview = out.toDataURL('image/jpeg', 0.85);
 
   let ok = false,
@@ -968,8 +760,6 @@ async function finishEdit() {
         template: lay.tpl ? lay.name : undefined,
         filter: editor.filter === 'tpl' ? 'template: ' + (lay.lut ? lay.lut.name : '-') : editor.filter,
         frame: lay.tpl ? undefined : FRAMES()[editor.frame][1],
-        stickers: editor.stickers.length,
-        drawings: editor.strokes.length,
         // Where the QR goes on prints of this photo, so Session history can print it again the same way
         printQr: printQrSpot(lay),
       },
@@ -1068,35 +858,6 @@ export function setupPhotobooth() {
     redraw();
     buildPanel();
   };
-  $('peStkSmaller').onclick = () =>
-    tweakSticker(s => {
-      s.size = Math.max(0.04, s.size * 0.8);
-    });
-  $('peStkBigger').onclick = () =>
-    tweakSticker(s => {
-      s.size = Math.min(0.6, s.size * 1.25);
-    });
-  $('peStkRotate').onclick = () =>
-    tweakSticker(s => {
-      s.rot += 15;
-    });
-  $('peStkDelete').onclick = () =>
-    tweakSticker(s => {
-      editor.stickers = editor.stickers.filter(x => x !== s);
-      editor.sel = null;
-    });
-  $('peUndo').onclick = () => {
-    editor.strokes.pop();
-    redrawInk();
-  };
-  $('peClear').onclick = () => {
-    editor.strokes = [];
-    redrawInk();
-  };
-  $('peBox').addEventListener('pointerdown', e => {
-    if (e.target.id === 'peCanvas' || e.target.id === 'peStickers') select(null);
-  });
-  attachDrawing();
   window.addEventListener('resize', () => {
     if ($('editphoto').classList.contains('on')) fitStage();
     updateSafeZone();

@@ -286,9 +286,16 @@ async function main() {
   await pg.click('#btnToMessage');
   await pg.click('#btnMessageStart');
   await tunggu(4300);
+  cek(
+    await pg.evaluate(() => {
+      const b = document.getElementById('btnFinish');
+      return b.textContent.trim() === 'Stop' && getComputedStyle(b).backgroundColor === 'rgb(255, 59, 48)';
+    }),
+    'saat merekam pesan: tombol "Stop" berwarna merah',
+  );
   await pg.click('#btnFinish');
   await tunggu(500);
-  cek((await layar()) === 'saving', 'setelah Selesai muncul layar Menyimpan');
+  cek((await layar()) === 'saving', 'setelah Stop muncul layar Menyimpan');
   cek((await pg.evaluate(() => window.TAMU_REC)) === 'Budi Ari', 'nama tamu ikut dikirim untuk nama file rekaman');
   await tungguLayar('thanks');
   cek((await pg.textContent('#thanksMsg')) === 'Rekamanmu sudah tersimpan.', 'Terima kasih: rekaman tersimpan');
@@ -1020,18 +1027,15 @@ async function main() {
   );
   await pg.click('#peTabs [data-tab="filter"]');
   await pg.locator('#peFilters .pe-opt').nth(1).click();
-  await pg.click('#peTabs [data-tab="sticker"]');
-  await pg.locator('#peStickerList .pe-stk').first().click();
-  cek((await pg.locator('.pe-sticker').count()) === 1, 'stiker bisa ditambahkan');
+  cek(
+    (await pg.locator('#peTabs [data-tab="sticker"], #peTabs [data-tab="draw"], #peDraw, #peStickers').count()) === 0,
+    'Edit foto: tidak ada stiker & coret',
+  );
   await pg.click('#peDone');
   await tungguLayar('thanks');
   const foto = await pg.evaluate(() => window.FOTO);
   cek(
-    foto &&
-      foto.n === 4 &&
-      foto.meta.filter === 'bw' &&
-      foto.meta.stickers === 1 &&
-      foto.meta.template === 'Rustic emas',
+    foto && foto.n === 4 && foto.meta.filter === 'bw' && foto.meta.template === 'Rustic emas',
     'foto disimpan: 4 asli + hasil edit',
     foto,
   );
@@ -1642,7 +1646,7 @@ async function main() {
   await tunggu(500);
   cek(
     /Edit photo/.test(await pg.textContent('#editphoto h2')) &&
-      /Stickers/.test(await pg.textContent('#peTabs [data-tab="sticker"]')),
+      /Frame/.test(await pg.textContent('#peTabs [data-tab="frame"]')),
     'halaman Edit foto berbahasa Inggris',
   );
   cek(
