@@ -1,10 +1,12 @@
 /* =====================================================================
-   fonts.js — loads fonts copied into the app (main/fonts.js) so canvas
-   text can use them. Template texts name a font by key:
-     'sans' | 'serif' | 'script'  basic fonts (from the computer)
-     'f:<id>'                     a font copied into PlaygroundBooth
-   An app font is added to the page as CSS family "pbf-<id>" (regular 400,
-   bold 700 when the font has one; otherwise the browser makes it bold).
+   fonts.js — loads template fonts before canvas text is drawn. Template
+   texts name a font by key:
+     'sans' | 'serif' | 'elegant' | 'script'  built-in fonts (styles/fonts)
+     'f:<id>'  a font copied into PlaygroundBooth (main/fonts.js), added to
+               the page as CSS family "pbf-<id>" (regular 400, bold 700 when
+               the font has one; otherwise the browser makes it bold).
+   A font that can't be loaded falls back to the default (template-render.js
+   fontStack), so the template still draws.
    ===================================================================== */
 export const isAppFont = key => typeof key === 'string' && key.startsWith('f:');
 export const appFontFamily = key => 'pbf-' + key.slice(2).replace(/[^a-z0-9_-]/gi, '');
@@ -35,8 +37,18 @@ export function loadAppFont(key) {
   return loading.get(key);
 }
 
-// Load every app font a template's texts use (before drawing it)
-export function loadTemplateFonts(tpl) {
+// The built-in font files (canvas only uses a font after it is loaded). Regular & bold, once.
+let builtIn = null;
+export function loadBuiltInFonts(families) {
+  if (!builtIn && typeof document !== 'undefined' && document.fonts)
+    builtIn = Promise.all(
+      families.flatMap(f => [400, 700].map(w => document.fonts.load(`${w} 40px "${f}"`).catch(() => []))),
+    );
+  return builtIn || Promise.resolve();
+}
+
+// Load every font a template's texts use (before drawing it). builtInFamilies: from template-render.js.
+export function loadTemplateFonts(tpl, builtInFamilies = []) {
   const keys = [...new Set(((tpl && tpl.texts) || []).map(t => t.font).filter(isAppFont))];
-  return Promise.all(keys.map(loadAppFont));
+  return Promise.all([loadBuiltInFonts(builtInFamilies), ...keys.map(loadAppFont)]);
 }

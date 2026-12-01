@@ -784,10 +784,18 @@ async function main() {
     [...fs.readFileSync(cariTtf(path.dirname(require.resolve('playwright-core/package.json'))))],
   );
   cek(
-    /Basic.*Modern.*Classic.*Handwriting.*On this laptop.*Arial.*Georgia.*Zapfino/s.test(
+    /Basic.*Modern.*Classic.*Elegant.*Handwriting.*On this laptop.*Arial.*Georgia.*Zapfino/s.test(
       await pg.textContent('#teFontList'),
     ) && (await pg.textContent('#teFontName')) === 'Classic',
-    'daftar huruf: dasar + huruf laptop, nama huruf terpilih di tombol',
+    'daftar huruf: huruf bawaan + huruf laptop, nama huruf terpilih di tombol',
+  );
+  cek(
+    await pg.evaluate(() =>
+      ['PB Montserrat', 'PB Playfair Display', 'PB Cormorant Garamond', 'PB Great Vibes'].every(f =>
+        document.fonts.check(`40px "${f}"`),
+      ),
+    ),
+    'huruf bawaan aplikasi (styles/fonts) sudah dimuat untuk template',
   );
   await pg.fill('#teFontSearch', 'geo');
   cek(
@@ -799,6 +807,7 @@ async function main() {
   cek(
     (await pg.evaluate(() => __playgroundbooth.te.tpl.texts[2].font)) === 'f:font1' &&
       (await pg.textContent('#teFontName')) === 'Georgia' &&
+      (await pg.evaluate(() => __playgroundbooth.te.tpl.texts[2].fontFamily)) === 'Georgia' &&
       (await pg.evaluate(() => document.fonts.check('20px "pbf-font1"'))) &&
       /Added to PlaygroundBooth.*Georgia/s.test(await pg.textContent('#teFontList')),
     'huruf laptop dipilih: disalin ke aplikasi, dimuat, dan dipakai teks ini',
@@ -820,6 +829,29 @@ async function main() {
     'upload file huruf: ditambahkan & langsung dipakai',
   );
   await pg.locator('#teFontList .te-font-row', { hasText: 'Classic' }).click();
+  cek(
+    (await pg.evaluate(() => __playgroundbooth.te.tpl.texts[2])).font === 'serif' &&
+      !('fontFamily' in (await pg.evaluate(() => __playgroundbooth.te.tpl.texts[2]))),
+    'kembali ke huruf bawaan: nama huruf laptop dihapus dari teks',
+  );
+  // Template dari komputer lain: hurufnya tidak ada di sini → huruf bawaan dipakai, tanpa error
+  await pg.evaluate(() => {
+    Object.assign(__playgroundbooth.te.tpl.texts[1], { font: 'f:hilang', fontFamily: 'Huruf Hilang' });
+  });
+  await pg.locator('#teTextList .nav-row').nth(1).click();
+  await tunggu(300);
+  cek(
+    /Huruf Hilang \(not on this computer, default font used\)/.test(await pg.textContent('#teFontName')) &&
+      (await pg.evaluate(() => __playgroundbooth.fontStack('f:hilang', 'Huruf Hilang'))) ===
+        '"pbf-hilang", "Huruf Hilang", "PB Montserrat", -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif',
+    'huruf yang tidak ada di komputer ini: diberi tanda & memakai huruf bawaan',
+    await pg.textContent('#teFontName'),
+  );
+  await pg.evaluate(() => {
+    Object.assign(__playgroundbooth.te.tpl.texts[1], { font: 'sans' });
+    delete __playgroundbooth.te.tpl.texts[1].fontFamily;
+  });
+  await pg.locator('#teTextList .nav-row').nth(2).click();
   await pg.click('#teFontOpen');
   cek(!(await pg.isVisible('#teFontPicker')), 'daftar huruf bisa ditutup lagi');
   await pg.click('[data-tab="design"]');

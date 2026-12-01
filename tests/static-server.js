@@ -19,6 +19,7 @@ const CONTENT_TYPES = {
   '.jpeg': 'image/jpeg',
   '.svg': 'image/svg+xml',
   '.woff2': 'font/woff2',
+  '.ttf': 'font/ttf',
   '.cube': 'text/plain; charset=utf-8',
 };
 

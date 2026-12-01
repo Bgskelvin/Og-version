@@ -760,17 +760,19 @@ const KASUS = {
       coupleId: 'A',
       name: 'Huruf',
       texts: [
-        { text: 'A', font: 'f:' + a.font.id },
+        { text: 'A', font: 'f:' + a.font.id, fontFamily: 'Code"\\Icons\u0007' },
         { text: 'B', font: 'f:../../x' },
-        { text: 'C', font: 'serif' },
+        { text: 'C', font: 'elegant', fontFamily: 'Tidak dipakai' },
       ],
     });
     cek(
       t.ok &&
         t.template.texts[0].font === 'f:' + a.font.id &&
+        t.template.texts[0].fontFamily === 'CodeIcons' &&
         t.template.texts[1].font === 'sans' &&
-        t.template.texts[2].font === 'serif',
-      'template menyimpan huruf aplikasi (f:<id>); nilai aneh jadi huruf dasar',
+        t.template.texts[2].font === 'elegant' &&
+        !('fontFamily' in t.template.texts[2]),
+      'template menyimpan huruf aplikasi (f:<id>) + namanya (dibersihkan); nilai aneh jadi huruf dasar',
       t.template && t.template.texts.map(x => x.font),
     );
   },

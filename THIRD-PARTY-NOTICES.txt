@@ -12,6 +12,15 @@ Electron and Chromium
   Contents/Resources folder (added by the installer). https://www.electronjs.org
 
 -------------------------------------------------------------------------------
+Fonts: Montserrat, Playfair Display, Cormorant Garamond, Great Vibes
+  Built-in fonts for template text (styles/fonts), unmodified, from Google Fonts
+  (https://github.com/google/fonts).
+  Copyright 2024 The Montserrat.Git Project Authors; Copyright 2017 The Playfair
+  Display Project Authors (Reserved Font Name "Playfair Display"); Copyright 2015
+  the Cormorant Project Authors; Copyright 2015 The Great Vibes Pro Project Authors.
+  License: SIL Open Font License 1.1. Full texts: styles/fonts/OFL-*.txt.
+
+-------------------------------------------------------------------------------
 FFmpeg (via the ffmpeg-static package)
   Used to convert recordings to MP4, add quiz questions to videos and make the
   phone versions for QR download. Runs as a separate program.

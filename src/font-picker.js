@@ -1,7 +1,7 @@
 /* =====================================================================
    font-picker.js — font choice for template text (template editor → Text).
    One list with a search box:
-     Basic                    'sans' | 'serif' | 'script'
+     Basic                    built-in fonts 'sans' | 'serif' | 'elegant' | 'script'
      Added to PlaygroundBooth fonts already copied into the app ('f:<id>')
      On this laptop           installed fonts; choosing one copies it into
                               the app first (main/fonts.js), so prints look
@@ -20,14 +20,16 @@ const SHOW_MAX = 120; // laptop fonts shown at once (search finds the rest)
 let appFonts = []; // [{ id, family, source, bold }]
 let systemFonts = null; // [family] (read once, when the list is first opened)
 let current = 'sans';
+let currentFamily = ''; // the font's name, kept in the text (fallback on other computers)
 let onPick = () => {};
 let busy = false;
 
 const keyOf = f => 'f:' + f.id;
-export const fontName = key => {
+// A font from another computer that isn't here: named, and drawn with the fallback font
+export const fontName = (key, family) => {
   if (!isAppFont(key)) return FONT_NAMES[key] || FONT_NAMES.sans;
   const f = appFonts.find(x => keyOf(x) === key);
-  return f ? f.family : 'Font';
+  return f ? f.family : `${family || 'Font'} (not on this computer, default font used)`;
 };
 
 // App fonts list (called when the editor opens and after adding a font)
@@ -41,11 +43,12 @@ export async function refreshAppFonts() {
 }
 
 // The button that shows the selected text's font
-export function fillFontButton(key) {
+export function fillFontButton(key, family) {
   current = key || 'sans';
+  currentFamily = family || '';
   const name = $('teFontName');
-  name.textContent = fontName(current);
-  name.style.fontFamily = fontStack(current);
+  name.textContent = fontName(current, currentFamily);
+  name.style.fontFamily = fontStack(current, currentFamily);
   if ($('teFontPicker').style.display !== 'none') fillList();
 }
 
@@ -119,7 +122,8 @@ function fillList() {
 async function choose(key) {
   if (isAppFont(key) && !(await loadAppFont(key))) return flash('teMsg', "This font couldn't be loaded.", true);
   current = key;
-  onPick(key);
+  const f = isAppFont(key) && appFonts.find(x => keyOf(x) === key);
+  onPick(key, f ? f.family : '');
 }
 
 async function added(r, b) {

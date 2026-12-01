@@ -21,7 +21,7 @@ const SIZES = {
   square: { W: 1200, H: 1200, name: 'Square' },
 };
 const MAX_IMAGE = 25 * 1024 * 1024; // size limit for uploaded image files
-const FONTS = ['sans', 'serif', 'script']; // basic fonts; 'f:<id>' = a font copied into the app (main/fonts.js)
+const FONTS = ['sans', 'serif', 'elegant', 'script']; // built-in fonts (styles/fonts); 'f:<id>' = a font copied into the app (main/fonts.js)
 const APP_FONT = /^f:[a-z0-9_-]{1,40}$/i;
 const RATIOS = ['3:2', '4:3', '16:9', '1:1', '4:5', '3:4', '2:3']; // photo box ratio (width:height)
 const IMAGES = ['background', 'frame'];
@@ -31,6 +31,13 @@ const number = (v, lo, hi, d) => {
   return Number.isFinite(n) ? Math.min(hi, Math.max(lo, n)) : d;
 };
 const color = (v, d) => (/^#[0-9a-f]{6}$/i.test(String(v || '')) ? v : d);
+// Font name: no control characters, quotes or backslashes (it goes into a CSS font list)
+const cleanFontName = v =>
+  String(v)
+    // eslint-disable-next-line no-control-regex -- on purpose: removes control characters
+    .replace(/[\u0000-\u001f"\\]/g, '')
+    .trim()
+    .slice(0, 60);
 
 // Clean the data from the editor so it is always valid
 function cleanTemplate(t) {
@@ -56,6 +63,8 @@ function cleanTemplate(t) {
     size: number(x.size, 10, 400, 60),
     color: color(x.color, '#1D1D1F'),
     font: FONTS.includes(x.font) || APP_FONT.test(String(x.font || '')) ? x.font : 'sans',
+    // Name of an app font: used if the copied font isn't on another computer (src/template-render.js fontStack)
+    ...(APP_FONT.test(String(x.font || '')) && x.fontFamily ? { fontFamily: cleanFontName(x.fontFamily) } : {}),
     bold: !!x.bold,
   }));
   // QR on printed photos only (main/print.js). Square, top-left corner + side, in template pixels.

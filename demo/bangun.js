@@ -33,6 +33,7 @@ function bangun() {
   salinFolder(path.join(AKAR, 'src'), path.join(KELUAR, 'src'));
   salinFolder(path.join(AKAR, 'styles'), path.join(KELUAR, 'styles'));
   for (const f of fs.readdirSync(path.join(KELUAR, 'styles'))) {
+    if (!f.endsWith('.css')) continue; // styles/fonts: file huruf, disalin apa adanya
     const p = path.join(KELUAR, 'styles', f);
     let css = ubahVhVw(fs.readFileSync(p, 'utf8'));
     // Editor foto bertumpuk hanya di HP tegak (di HP landscape tampilannya selebar layar booth)
@@ -128,6 +129,8 @@ function lihat(port = 8080) {
     '.png': 'image/png',
     '.json': 'application/json',
     '.svg': 'image/svg+xml',
+    '.ttf': 'font/ttf',
+    '.txt': 'text/plain; charset=utf-8',
   };
   http
     .createServer((req, res) => {

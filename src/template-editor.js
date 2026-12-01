@@ -9,6 +9,7 @@
    ===================================================================== */
 import {
   setTemplateCoupleName,
+  BUILT_IN_FAMILIES,
   loadImage,
   prepareTemplate,
   drawTemplate,
@@ -145,7 +146,7 @@ export async function openTemplateEditor(tpl) {
   te.images = {};
   te.background = tpl ? await loadImage(tpl.backgroundUrl) : null;
   te.frame = tpl ? await loadImage(tpl.frameUrl) : null;
-  await Promise.all([refreshAppFonts(), loadTemplateFonts(te.tpl)]);
+  await Promise.all([refreshAppFonts(), loadTemplateFonts(te.tpl, BUILT_IN_FAMILIES)]);
   closeFontPicker();
   te.sel = { kind: 'slot', i: 0 };
   te.dirty = false;
@@ -502,7 +503,7 @@ function fillEditorPanel() {
   if (tx) {
     if (document.activeElement !== $('teTextContent')) $('teTextContent').value = tx.text;
     $('teTextSize').value = tx.size;
-    fillFontButton(tx.font);
+    fillFontButton(tx.font, tx.fontFamily);
     const wt = $('teTextColor');
     wt.innerHTML = '';
     const items = [
@@ -656,10 +657,13 @@ function cancelEditor() {
 export function setupTemplateEditor() {
   $('btnTplNew').onclick = () => openTemplateEditor(null);
   $('teCancel').onclick = cancelEditor;
-  setupFontPicker(key => {
+  setupFontPicker((key, family) => {
     const tx = te.sel.kind === 'text' ? te.tpl.texts[te.sel.i] : null;
     if (!tx) return;
     tx.font = key;
+    // The font's name is kept too: on a computer without the copied font, the same font installed there is used
+    if (family) tx.fontFamily = family;
+    else delete tx.fontFamily;
     markDirty();
   });
   $('teSave').onclick = saveTemplateEdits;
