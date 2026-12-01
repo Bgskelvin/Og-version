@@ -1779,3 +1779,90 @@ body.camOn .pb-safe.on {
   background: var(--fill);
   text-decoration: line-through;
 }
+
+/* Template editor → Text → Font (src/font-picker.js) */
+.te-font-btn {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 12px 14px;
+  border-radius: var(--r-field);
+  border: 1px solid rgba(255, 255, 255, 0.85);
+  background: rgba(255, 255, 255, 0.72);
+  color: var(--text);
+  font-size: 20px;
+  cursor: pointer;
+}
+.te-font-btn span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.te-font-btn .chev {
+  flex: none;
+  transition: transform 0.15s;
+  opacity: 0.5;
+}
+.te-font-btn.on .chev {
+  transform: rotate(90deg);
+}
+.te-font-picker {
+  margin-top: 10px;
+}
+.te-font-list {
+  margin-top: 8px;
+  max-height: 320px;
+  overflow-y: auto;
+  border-radius: var(--r-group);
+  background: rgba(255, 255, 255, 0.62);
+  border: 1px solid rgba(255, 255, 255, 0.8);
+}
+.te-font-head {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  padding: 8px 14px 6px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text-2);
+  background: rgba(246, 246, 248, 0.96);
+}
+.te-font-row {
+  width: 100%;
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 14px;
+  border: 0;
+  border-bottom: 1px solid var(--hair);
+  background: none;
+  color: var(--text);
+  text-align: left;
+  cursor: pointer;
+}
+.te-font-row:disabled {
+  opacity: 0.55;
+}
+.te-font-row.on {
+  background: rgba(176, 141, 87, 0.14);
+  box-shadow: inset 3px 0 0 var(--accent);
+}
+.te-font-sample {
+  font-size: 21px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  min-width: 0;
+}
+.te-font-row .muted {
+  flex: none;
+  font-size: 13px;
+}
+.te-font-empty {
+  padding: 10px 14px;
+  font-size: 14px;
+  word-break: normal;
+}

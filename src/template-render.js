@@ -9,13 +9,27 @@
 import { todayDate } from './language.js';
 import { state } from './state.js';
 import { paintQr } from './qr.js';
+import { isAppFont, appFontFamily, loadTemplateFonts } from './fonts.js';
 
+/* Built-in fonts, shipped with the app (styles/fonts, declared in styles/base.css), so templates
+   look the same on every computer. 'sans' (Montserrat) is also the default for a missing font. */
+const SYSTEM_SANS = '-apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif';
 export const TEMPLATE_FONTS = {
-  sans: '-apple-system, BlinkMacSystemFont, "SF Pro Display", "Segoe UI", system-ui, sans-serif',
-  serif: 'Georgia, "Times New Roman", serif',
-  script: '"Snell Roundhand", "Segoe Script", "Brush Script MT", cursive',
+  sans: `"PB Montserrat", ${SYSTEM_SANS}`,
+  serif: '"PB Playfair Display", Georgia, serif',
+  elegant: '"PB Cormorant Garamond", Georgia, serif',
+  script: '"PB Great Vibes", "Segoe Script", cursive',
 };
-export const FONT_NAMES = { sans: 'Modern', serif: 'Classic', script: 'Handwriting' };
+export const BUILT_IN_FAMILIES = ['PB Montserrat', 'PB Playfair Display', 'PB Cormorant Garamond', 'PB Great Vibes'];
+export const FONT_NAMES = { sans: 'Modern', serif: 'Classic', elegant: 'Elegant', script: 'Handwriting' };
+/* CSS font for a text: a built-in font, or a font copied into the app (src/fonts.js).
+   An app font that isn't on this computer (e.g. a template from another computer) falls back to the
+   font of the same name if it is installed here, then to the default font. */
+export function fontStack(key, family) {
+  if (!isAppFont(key)) return TEMPLATE_FONTS[key] || TEMPLATE_FONTS.sans;
+  const name = String(family || '').replace(/["\\]/g, '');
+  return `"${appFontFamily(key)}", ${name ? `"${name}", ` : ''}${TEMPLATE_FONTS.sans}`;
+}
 
 // {couple} and {tanggal} are filled in automatically when the photo is made.
 // In the template editor, {couple} uses the name of the couple being edited (null = active couple).
@@ -30,7 +44,7 @@ export function fillTemplateText(text) {
     .replace(/\{couple\}/gi, name)
     .replace(/\{tanggal\}/gi, date);
 }
-const textFont = t => `${t.bold ? 700 : 400} ${t.size}px ${TEMPLATE_FONTS[t.font] || TEMPLATE_FONTS.sans}`;
+const textFont = t => `${t.bold ? 700 : 400} ${t.size}px ${fontStack(t.font, t.fontFamily)}`;
 
 // The image fills the box without squashing (cropped from the center)
 function drawCover(ctx, img, x, y, w, h) {
@@ -51,12 +65,17 @@ export function loadImage(src) {
   });
 }
 
-// Prepare a template: load the background & frame images once, then cache them
+// Prepare a template: load the background & frame images (and the text fonts) once, then cache them
 const templateCache = new Map();
 export async function prepareTemplate(tpl) {
   const cacheKey = tpl.id + ':' + (tpl.changed || 0);
   if (templateCache.has(cacheKey)) return templateCache.get(cacheKey);
-  const prepared = { tpl, background: await loadImage(tpl.backgroundUrl), frame: await loadImage(tpl.frameUrl) };
+  const [background, frame] = await Promise.all([
+    loadImage(tpl.backgroundUrl),
+    loadImage(tpl.frameUrl),
+    loadTemplateFonts(tpl, BUILT_IN_FAMILIES),
+  ]);
+  const prepared = { tpl, background, frame };
   templateCache.set(cacheKey, prepared);
   return prepared;
 }

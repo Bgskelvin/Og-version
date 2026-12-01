@@ -93,6 +93,7 @@ const print = require('./main/print');
 print.register();
 require('./main/template').register();
 require('./main/filter').register();
+require('./main/fonts').register();
 const sonyCamera = require('./main/sony-camera');
 sonyCamera.register();
 const upload = require('./main/upload');

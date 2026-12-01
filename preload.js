@@ -35,6 +35,12 @@ contextBridge.exposeInMainWorld('api', {
   getFilter: id => ipcRenderer.invoke('get-filter', id),
   renameFilter: (id, name) => ipcRenderer.invoke('rename-filter', id, name),
   deleteFilter: id => ipcRenderer.invoke('delete-filter', id),
+  // Fonts for template text (main/fonts.js)
+  listFonts: () => ipcRenderer.invoke('list-fonts'),
+  listSystemFonts: () => ipcRenderer.invoke('list-system-fonts'),
+  addSystemFont: family => ipcRenderer.invoke('add-system-font', family),
+  addFontFile: (name, bytes) => ipcRenderer.invoke('add-font-file', name, bytes),
+  getFont: id => ipcRenderer.invoke('get-font', id),
   getSettings: () => ipcRenderer.invoke('get-settings'),
   saveSettings: patch => ipcRenderer.invoke('save-settings', patch),
   changeLogin: (oldPw, id, pw) => ipcRenderer.invoke('change-login', oldPw, id, pw),

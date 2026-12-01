@@ -9,7 +9,7 @@ import { show } from './app.js';
 import { setNotice } from './app.js';
 import { setLanguage } from './language.js';
 import { parseCube, sampleFilterPhoto } from './lut.js';
-import { fillTemplateText } from './template-render.js';
+import { fillTemplateText, fontStack } from './template-render.js';
 import { loadSessions, sessionLink } from './session-history.js';
 import { applySettings, applyMenu } from './settings.js';
 import { te, openTemplateEditor } from './template-editor.js';
@@ -24,6 +24,7 @@ window.__playgroundbooth = Object.freeze({
   setLanguage,
   parseCube,
   sampleFilterPhoto,
+  fontStack,
   fillTemplateText,
   loadSessions,
   sessionLink,

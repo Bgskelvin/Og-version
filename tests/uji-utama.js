@@ -664,6 +664,119 @@ const KASUS = {
     );
   },
 
+  async 'font template: huruf laptop & upload disalin ke aplikasi'() {
+    const os = require('os');
+    // Font asli untuk uji: ikon codicon dari playwright-core (devDependency)
+    const cariTtf = dir => {
+      for (const e of fs.readdirSync(dir, { withFileTypes: true })) {
+        const p = path.join(dir, e.name);
+        if (e.isDirectory()) {
+          const f = cariTtf(p);
+          if (f) return f;
+        } else if (/\.ttf$/i.test(e.name)) return p;
+      }
+      return null;
+    };
+    const ttf = fs.readFileSync(cariTtf(path.dirname(require.resolve('playwright-core/package.json'))));
+    // .ttc buatan: dua wajah yang memakai tabel yang sama
+    const n = ttf.readUInt16BE(4),
+      dirLen = 12 + n * 16,
+      awal = 20 + dirLen * 2;
+    const kepala = Buffer.alloc(20);
+    kepala.write('ttcf', 0, 'latin1');
+    kepala.writeUInt32BE(0x00010000, 4);
+    kepala.writeUInt32BE(2, 8);
+    kepala.writeUInt32BE(20, 12);
+    kepala.writeUInt32BE(20 + dirLen, 16);
+    const daftar = Buffer.from(ttf.subarray(0, dirLen));
+    for (let i = 0; i < n; i++) {
+      const r = 12 + i * 16;
+      daftar.writeUInt32BE(daftar.readUInt32BE(r + 8) - dirLen + awal, r + 8);
+    }
+    const ttc = Buffer.concat([kepala, daftar, daftar, ttf.subarray(dirLen)]);
+    const folderFont = fs.mkdtempSync(path.join(os.tmpdir(), 'pb-font-'));
+    fs.mkdirSync(path.join(folderFont, 'sub'));
+    fs.writeFileSync(path.join(folderFont, 'Ikon.ttf'), ttf);
+    fs.writeFileSync(path.join(folderFont, 'sub', 'Koleksi.ttc'), ttc);
+    fs.writeFileSync(path.join(folderFont, 'Rusak.ttf'), Buffer.from('bukan font sama sekali'));
+    process.env.PLAYGROUNDBOOTH_FONT_DIRS = folderFont;
+    const { panggil, dataDir } = nyalakanAplikasi();
+
+    const fonts = require('../main/fonts');
+    const r0 = fonts.bufferReader(ttc);
+    const satu = fonts.extractFace(ttc, fonts.faceOffsets(r0)[1]);
+    cek(
+      fonts.faceOffsets(r0).length === 2 &&
+        fonts.faceInfo(fonts.bufferReader(satu), 0).family === 'codicon' &&
+        satu.length % 4 === 0 &&
+        satu.length <= ttf.length + n * 4,
+      'satu wajah dari .ttc disalin menjadi font .ttf mandiri',
+    );
+
+    cek(
+      JSON.stringify(await panggil('list-system-fonts')) === '["codicon"]',
+      'huruf laptop terbaca (sub-folder & .ttc ikut, file rusak dilewati, nama kembar jadi satu)',
+      await panggil('list-system-fonts'),
+    );
+    cek((await panggil('list-fonts')).length === 0, 'awalnya belum ada huruf di aplikasi');
+    const a = await panggil('add-system-font', 'codicon');
+    cek(
+      a.ok && a.font.family === 'codicon' && a.font.source === 'laptop' && !a.font.bold,
+      'huruf laptop disalin ke aplikasi',
+      a,
+    );
+    cek(
+      fs.existsSync(path.join(dataDir, 'fonts', a.font.id + '-regular.ttf')),
+      'file huruf tersimpan di folder data/fonts',
+    );
+    cek(
+      (await panggil('add-system-font', 'codicon')).font.id === a.font.id && (await panggil('list-fonts')).length === 1,
+      'huruf yang sama dipilih lagi: tidak disalin dua kali',
+    );
+    cek(/not found/.test((await panggil('add-system-font', 'Tidak Ada')).error), 'huruf yang tidak ada ditolak');
+    const g = await panggil('get-font', a.font.id);
+    cek(
+      g && g.regular instanceof Uint8Array && Buffer.from(g.regular).equals(ttf) && g.boldData === null,
+      'isi huruf bisa diambil untuk tampilan',
+    );
+    cek((await panggil('get-font', '../fonts')) === null, 'id huruf aneh tidak bisa membaca file lain');
+
+    const u = await panggil('add-font-file', 'Upload Saya.ttf', new Uint8Array(ttc));
+    cek(
+      u.ok && u.font.family === 'codicon' && u.font.source === 'upload' && u.font.id !== a.font.id,
+      'file huruf diupload (nama dari isi file; .ttc → wajah pertama)',
+      u,
+    );
+    const w = await panggil('add-font-file', 'Huruf Web.woff2', new Uint8Array([0x77, 0x4f, 0x46, 0x32, 0, 1, 2, 3]));
+    cek(w.ok && w.font.family === 'Huruf Web', '.woff2 diterima, nama dari nama file', w);
+    cek(
+      /not a font file/.test((await panggil('add-font-file', 'foto.ttf', new TextEncoder().encode('halo'))).error) &&
+        /empty/.test((await panggil('add-font-file', 'x.ttf', new Uint8Array(0))).error) &&
+        /too large/.test((await panggil('add-font-file', 'x.ttf', new Uint8Array(41 * 1024 * 1024))).error),
+      'file bukan huruf, kosong, atau terlalu besar ditolak',
+    );
+
+    const t = await panggil('save-template', {
+      coupleId: 'A',
+      name: 'Huruf',
+      texts: [
+        { text: 'A', font: 'f:' + a.font.id, fontFamily: 'Code"\\Icons\u0007' },
+        { text: 'B', font: 'f:../../x' },
+        { text: 'C', font: 'elegant', fontFamily: 'Tidak dipakai' },
+      ],
+    });
+    cek(
+      t.ok &&
+        t.template.texts[0].font === 'f:' + a.font.id &&
+        t.template.texts[0].fontFamily === 'CodeIcons' &&
+        t.template.texts[1].font === 'sans' &&
+        t.template.texts[2].font === 'elegant' &&
+        !('fontFamily' in t.template.texts[2]),
+      'template menyimpan huruf aplikasi (f:<id>) + namanya (dibersihkan); nilai aneh jadi huruf dasar',
+      t.template && t.template.texts.map(x => x.font),
+    );
+  },
+
   async 'hapus couple ikut menghapus templatenya'() {
     const { panggil, dataDir } = nyalakanAplikasi();
     const c = (await panggil('save-couple', { name: 'Ayu & Budi', questions: ['a'] })).couple;
