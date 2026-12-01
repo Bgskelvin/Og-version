@@ -2465,12 +2465,20 @@ async function main() {
   cek(!(await instruksi()).buka && (await log()).length === 0, 'pesan: Kembali → menu utama, tanpa merekam');
   await pg.click('#btnToMessage');
   await pg.click('#guideReady');
+  await tunggu(500);
   cek(
-    !(await instruksi()).buka && (await pg.isVisible('#countOverlay')),
-    'pesan: Saya siap → hitungan mundur langsung mulai (tanpa tombol Mulai)',
+    !(await instruksi()).buka &&
+      (await pg.isVisible('#btnMessageStart')) &&
+      (await pg.isVisible('#btnMessageBack')) &&
+      !(await pg.isVisible('#countOverlay')) &&
+      (await log()).length === 0,
+    'pesan: Saya siap → instruksi tertutup, tombol Mulai muncul, sesi belum mulai',
+    await log(),
   );
+  await pg.click('#btnMessageStart');
+  cek(await pg.isVisible('#countOverlay'), 'pesan: Mulai → hitungan mundur');
   await tunggu(4300);
-  cek((await log()).includes('start message'), 'pesan: rekaman mulai setelah Saya siap', await log());
+  cek((await log()).includes('start message'), 'pesan: rekaman mulai setelah Mulai ditekan', await log());
   await pg.click('#btnFinish');
   await tungguLayar('thanks');
   await keMenu();

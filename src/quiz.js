@@ -31,7 +31,7 @@ function openQuiz() {
   $('quizPre').style.display = 'flex';
   $('quizRun').style.display = 'none';
   show('quiz');
-  showGuide('quiz', startQuiz); // instructions first (Admin → Display); "I'm ready" starts
+  showGuide('quiz'); // instructions first (Admin → Display), then the Start button
 }
 function pickQuestions(n) {
   const idx = state.cfg.quiz.map((_, i) => i);

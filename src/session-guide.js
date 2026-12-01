@@ -1,7 +1,8 @@
 /* =====================================================================
    session-guide.js — short instructions when the guest opens the message,
-   quiz or photo page, shown over the camera in place of the page's Start button.
-   Three steps with an icon each, then "Back" or "I'm ready".
+   quiz or photo page, shown over the camera before the page's Start button.
+   Three steps with an icon each, then "Back" (main menu) or "I'm ready" (the card
+   closes and the page's own Start button shows; Start begins the session).
    The numbers come from Admin settings, so the text always matches what happens:
    message time limit & countdown, quiz questions & answer time, photos & countdown.
    Turned off in Admin → Display ("Show instructions before each …").
@@ -13,7 +14,7 @@ import { quizRounds } from './quiz.js';
 import { photoCount } from './photobooth.js';
 import { resetIdle, show } from './app.js';
 
-let onReady = null; // what "I'm ready" does while the guide is open
+let open = false;
 
 // "30 seconds", "1 minute", "5 minutes"
 export function duration(seconds) {
@@ -87,23 +88,21 @@ function render(kind) {
   );
 }
 
-/* Show the instructions for 'message' | 'quiz' | 'photo' right after its page opens, in place of
-   the page's Start button. "I'm ready" calls ready() (the session starts with its countdown),
-   Back goes to the main menu. Returns false when instructions are off in Admin: the page keeps its
-   own Start button. Leaving the page another way (idle, Admin) closes it: show() calls closeGuide(). */
-export function showGuide(kind, ready) {
-  if (!state.cfg.sessionGuide) return false;
+/* Show the instructions for 'message' | 'quiz' | 'photo' right after its page opens, over the
+   page's Start button. Does nothing when instructions are off in Admin.
+   Leaving the page another way (idle, Admin) closes it: show() calls closeGuide(). */
+export function showGuide(kind) {
+  if (!state.cfg.sessionGuide) return;
   render(kind);
   $('guide').dataset.kind = kind;
-  onReady = ready;
+  open = true;
   document.body.classList.add('guideOn');
   resetIdle();
-  return true;
 }
 export function closeGuide() {
-  if (!onReady) return;
+  if (!open) return;
+  open = false;
   document.body.classList.remove('guideOn');
-  onReady = null;
 }
 
 // Wire up the buttons (called once from start.js)
@@ -112,9 +111,5 @@ export function setupGuide() {
     closeGuide();
     show('home');
   };
-  $('guideReady').onclick = () => {
-    const ready = onReady;
-    closeGuide();
-    if (ready) ready();
-  };
+  $('guideReady').onclick = () => closeGuide(); // the page's Start button shows again
 }

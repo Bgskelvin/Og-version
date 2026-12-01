@@ -116,7 +116,8 @@ async function main() {
   await tungguLayar('home');
   await tunggu(800); // the menu takes no taps while it animates in after the name page
   await pg.click('#btnToMessage');
-  await pg.click('#guideReady'); // instructions open with the page (on in the demo); this starts
+  await pg.click('#guideReady'); // instructions open with the page (on in the demo), then Start
+  await pg.click('#btnMessageStart');
   await tunggu(5000);
   await pg.click('#btnFinish');
   await tungguLayar('thanks');
@@ -127,6 +128,7 @@ async function main() {
   await tungguLayar('home');
   await pg.click('#btnToPhoto');
   await pg.click('#guideReady');
+  await pg.click('#pbStart');
   await pg.waitForSelector('#pbFinish', { state: 'visible', timeout: 45000 });
   await pg.click('#pbFinish');
   await tunggu(600);

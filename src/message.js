@@ -13,7 +13,7 @@ function openMessage() {
   $('messagePre').style.display = 'flex';
   $('messageRec').style.display = 'none';
   show('message');
-  showGuide('message', startMessage); // instructions first (Admin → Display); "I'm ready" starts
+  showGuide('message'); // instructions first (Admin → Display), then the Start button
 }
 async function startMessage() {
   if (state.busy || !needStream()) return;

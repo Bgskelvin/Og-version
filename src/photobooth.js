@@ -329,7 +329,7 @@ function openPhoto() {
   $('pbBackLabel').textContent = t('pb.back');
   disarmCancel();
   show('photo');
-  showGuide('photo', startSession); // instructions first (Admin → Display); "I'm ready" starts
+  showGuide('photo'); // instructions first (Admin → Display), then the Start button
 }
 function startSession() {
   if (running || state.busy || !needStream() || cameraMissing()) return;
