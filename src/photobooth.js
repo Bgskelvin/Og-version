@@ -417,14 +417,6 @@ const LAYOUTS = {
   },
   // strip: no QR, the couple's name fills the bottom
 };
-const FILTERS = [
-  ['none', 'Normal', 'none'],
-  ['bw', 'Black & white', 'grayscale(1) contrast(1.12)'],
-  ['warm', 'Warm', 'sepia(.22) saturate(1.18) brightness(1.04)'],
-  ['soft', 'Soft', 'brightness(1.08) contrast(.9) saturate(.9)'],
-  ['vintage', 'Vintage', 'sepia(.45) contrast(.92) brightness(1.05) saturate(.85)'],
-  ['bright', 'Bright', 'brightness(1.12) saturate(1.12) contrast(1.04)'],
-];
 const accent = () => getComputedStyle(document.documentElement).getPropertyValue('--accent').trim() || '#B08D57';
 const FRAMES = () => [
   ['#FFFFFF', 'Putih', '#1D1D1F'],
@@ -446,23 +438,11 @@ async function loadCoupleTemplates() {
   if (!state.activeCouple || !api.listTemplates) return;
   try {
     for (const tpl of await api.listTemplates(state.activeCouple.id)) {
-      // LUT filter chosen in Admin for this template (if the filter was deleted: no filter)
-      const item = tpl.filter ? await loadLut(tpl.filter) : null;
-      const lut = item
-        ? {
-            id: item.id,
-            name: item.name,
-            data: item.lut,
-            k: (tpl.filterStrength ?? 100) / 100,
-            guest: tpl.guestPicksFilter !== false,
-          }
-        : null;
       templateLayouts['tpl:' + tpl.id] = {
         name: tpl.name,
         W: tpl.W,
         H: tpl.H,
         tpl: true,
-        lut,
         prepared: await prepareTemplate(tpl),
       };
     }
@@ -480,76 +460,81 @@ function drawCover(ctx, img, x, y, w, h) {
 }
 const dateText = () => todayDate();
 
-/* Filters that can be chosen for this layout.
-   Template with a filter from Admin: the template filter ('tpl') first, then the built-in
-   filters if Admin lets guests choose. */
-const cssFilter = key => (FILTERS.find(x => x[0] === key) || FILTERS[0])[2];
-function filterChoices(lay = currentLayout()) {
-  if (!lay.lut) return FILTERS;
-  const templateOption = ['tpl', lay.lut.name, 'none'];
-  return lay.lut.guest ? [templateOption, ...FILTERS] : [templateOption];
+/* Photo filters = the app's filter collection (Admin → Photo booth settings → Photo filters, .cube LUTs).
+   The guest picks one for all photos ('none' = Normal). No filters in the app = no Filter tab. */
+let appFilters = []; // [{ id, name, lut }]
+async function loadAppFilters() {
+  appFilters = [];
+  if (!api.listFilters) return;
+  try {
+    const list = (await api.listFilters()) || [];
+    const loaded = await Promise.all(list.map(f => loadLut(f.id)));
+    appFilters = list.flatMap((f, i) => (loaded[i] ? [{ id: f.id, name: f.name, lut: loaded[i].lut }] : []));
+  } catch (err) {
+    console.log('Filters could not be loaded: ' + err.message);
+  }
 }
-// Make sure the chosen filter exists in this layout; a template with a filter starts with it
-function syncFilter(layoutChanged) {
-  const lay = currentLayout(),
-    exists = filterChoices(lay).some(x => x[0] === editor.filter);
-  if (lay.lut && (layoutChanged || !exists)) editor.filter = 'tpl';
-  else if (!exists) editor.filter = 'none';
+const chosenFilter = () => appFilters.find(f => f.id === editor.filter) || null;
+const filterChoices = () =>
+  appFilters.length ? [{ id: 'none', name: t('filter.none'), lut: null }, ...appFilters] : [];
+// The chosen filter was deleted (or there are none): back to Normal
+function syncFilter() {
+  if (!chosenFilter()) editor.filter = 'none';
 }
-// Photos 1-4 with the template's LUT filter (made once per photo, then cached)
+// Photos 1-4 with the chosen filter (made once per photo, filter & size, then cached)
 const lutPhotoCache = new WeakMap();
-function photosWithLut(lay) {
+function filteredPhotos(lay) {
+  const f = chosenFilter();
+  if (!f) return photos;
+  const maxSide = Math.max(lay.W, lay.H),
+    cacheKey = f.id + ':' + maxSide;
   return photos.map(p => {
     if (!p) return p;
     let m = lutPhotoCache.get(p);
     if (!m) lutPhotoCache.set(p, (m = new Map()));
-    const cacheKey = lay.lut.id + ':' + lay.lut.k;
-    if (!m.has(cacheKey)) m.set(cacheKey, applyLut(p, lay.lut.data, lay.lut.k, Math.max(lay.W, lay.H)));
+    if (!m.has(cacheKey)) m.set(cacheKey, applyLut(p, f.lut, 1, maxSide));
     return m.get(cacheKey);
   });
+}
+// Small square of photo 1 with a filter, for the Filter tab
+function filterThumb(f) {
+  const c = document.createElement('canvas');
+  c.width = 150;
+  c.height = 150;
+  if (photos[0]) drawCover(c.getContext('2d'), applyLut(photos[0], f.lut, 1, 300), 0, 0, 150, 150);
+  return c;
 }
 
 // One full photo with the chosen filter (for the QR "single photo" downloads)
 function singlePhoto(lay, i, maxSide = 2000) {
-  const lut = editor.filter === 'tpl' && lay.lut;
-  const src = lut ? photosWithLut(lay)[i] : photos[i];
+  const src = filteredPhotos(lay)[i];
   const w0 = src.width,
     h0 = src.height,
     s = Math.min(1, maxSide / Math.max(w0, h0));
   const c = document.createElement('canvas');
   c.width = Math.round(w0 * s);
   c.height = Math.round(h0 * s);
-  const ctx = c.getContext('2d');
-  if (!lut) ctx.filter = cssFilter(editor.filter);
-  ctx.drawImage(src, 0, 0, c.width, c.height);
+  c.getContext('2d').drawImage(src, 0, 0, c.width, c.height);
   return c;
 }
 
 // Base layer: frame, filtered photos, name & date
-function renderBase(ctx, lay, scale = 1, filterKey = editor.filter) {
-  if (lay.tpl) {
-    const lut = filterKey === 'tpl' && lay.lut;
-    return drawTemplate(ctx, lay.prepared, {
-      scale,
-      photos: lut ? photosWithLut(lay) : photos,
-      filter: lut ? 'none' : cssFilter(filterKey),
-    });
-  }
+function renderBase(ctx, lay, scale = 1) {
+  const shots = filteredPhotos(lay);
+  if (lay.tpl) return drawTemplate(ctx, lay.prepared, { scale, photos: shots });
   const [bg, , fg] = FRAMES()[editor.frame];
   ctx.save();
   ctx.scale(scale, scale);
   ctx.fillStyle = bg;
   ctx.fillRect(0, 0, lay.W, lay.H);
-  const f = cssFilter(filterKey);
   lay.slots().forEach((s, i) => {
-    if (!photos[i]) return;
+    if (!shots[i]) return;
     ctx.save();
     ctx.beginPath();
     if (ctx.roundRect) ctx.roundRect(s.x, s.y, s.w, s.h, 8);
     else ctx.rect(s.x, s.y, s.w, s.h);
     ctx.clip();
-    ctx.filter = f;
-    drawCover(ctx, photos[i], s.x, s.y, s.w, s.h);
+    drawCover(ctx, shots[i], s.x, s.y, s.w, s.h);
     ctx.restore();
   });
   if (editor.showText) {
@@ -634,7 +619,6 @@ function buildPanel() {
   for (const [key, lay] of Object.entries(layoutChoices()))
     option(lays, editor.layout === key, mini(lay), lay.name, () => {
       editor.layout = key;
-      syncFilter(true);
       fitStage();
       buildPanel();
     });
@@ -644,29 +628,17 @@ function buildPanel() {
 
   const filterBox = $('peFilters');
   filterBox.innerHTML = '';
-  const layNow = currentLayout(),
-    filterList = filterChoices(layNow);
-  // The Filter tab is hidden when the template locks its filter (only one option)
+  const filterList = filterChoices();
+  // The Filter tab is hidden when the app has no filters
   const filterTab = document.querySelector('#peTabs .pe-tab[data-tab="filter"]');
   if (filterTab) filterTab.style.display = filterList.length > 1 ? '' : 'none';
   if (filterList.length < 2 && editor.tab === 'filter') setTab('layout');
-  for (const [key, templateName, f] of filterList) {
-    const name = key === 'tpl' ? templateName : t('filter.' + key);
-    const c = document.createElement('canvas');
-    c.width = 150;
-    c.height = 150;
-    const cx = c.getContext('2d');
-    if (key === 'tpl') drawCover(cx, photosWithLut(layNow)[0], 0, 0, 150, 150);
-    else {
-      cx.filter = f;
-      drawCover(cx, photos[0], 0, 0, 150, 150);
-    }
-    option(filterBox, editor.filter === key, c, name, () => {
-      editor.filter = key;
+  for (const f of filterList)
+    option(filterBox, editor.filter === f.id, filterThumb(f), f.name, () => {
+      editor.filter = f.id;
       redraw();
       buildPanel();
     });
-  }
 
   const fr = $('peFrames');
   fr.innerHTML = '';
@@ -687,11 +659,11 @@ function setTab(tab) {
 }
 
 async function openEdit() {
-  await Promise.all([loadCoupleTemplates(), checkQrPreview()]);
+  await Promise.all([loadCoupleTemplates(), checkQrPreview(), loadAppFilters()]);
   if (!layoutChoices()[editor.layout]) editor.layout = Object.keys(layoutChoices())[0];
-  syncFilter(true);
+  syncFilter();
   // The Layout tab only shows with more than one option; the Frame tab only for built-in layouts.
-  // The Filter tab is hidden when the template locks its filter.
+  // The Filter tab only shows when Admin has added filters.
   const visibleTabs = {
     layout: Object.keys(layoutChoices()).length > 1,
     frame: !hasTemplates(),
@@ -758,7 +730,7 @@ async function finishEdit() {
       meta: {
         layout: lay.tpl ? 'template' : editor.layout,
         template: lay.tpl ? lay.name : undefined,
-        filter: editor.filter === 'tpl' ? 'template: ' + (lay.lut ? lay.lut.name : '-') : editor.filter,
+        filter: chosenFilter() ? chosenFilter().name : 'none',
         frame: lay.tpl ? undefined : FRAMES()[editor.frame][1],
         // Where the QR goes on prints of this photo, so Session history can print it again the same way
         printQr: printQrSpot(lay),

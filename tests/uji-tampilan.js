@@ -1022,11 +1022,9 @@ async function main() {
   cek(
     !(await pg.isVisible('#peTabs [data-tab="layout"]')) &&
       !(await pg.isVisible('#peTabs [data-tab="frame"]')) &&
-      (await pg.isVisible('#peFilters')),
-    'hanya satu template: tab Layout & Bingkai disembunyikan, tamu langsung di tab Filter',
+      !(await pg.isVisible('#peTabs [data-tab="filter"]')),
+    'satu template & belum ada filter di aplikasi: tab Layout, Bingkai & Filter disembunyikan',
   );
-  await pg.click('#peTabs [data-tab="filter"]');
-  await pg.locator('#peFilters .pe-opt').nth(1).click();
   cek(
     (await pg.locator('#peTabs [data-tab="sticker"], #peTabs [data-tab="draw"], #peDraw, #peStickers').count()) === 0,
     'Edit foto: tidak ada stiker & coret',
@@ -1035,8 +1033,8 @@ async function main() {
   await tungguLayar('thanks');
   const foto = await pg.evaluate(() => window.FOTO);
   cek(
-    foto && foto.n === 4 && foto.meta.filter === 'bw' && foto.meta.template === 'Rustic emas',
-    'foto disimpan: 4 asli + hasil edit',
+    foto && foto.n === 4 && foto.meta.filter === 'none' && foto.meta.template === 'Rustic emas',
+    'foto disimpan: 4 asli + hasil edit (tanpa filter)',
     foto,
   );
   cek(
@@ -1051,78 +1049,79 @@ async function main() {
   await tungguLayar('thanks');
   cek(!(await pg.isVisible('#thanksPhoto')), 'setelah sesi video, pratinjau foto tidak ikut tampil');
 
-  console.log('\n▶ Filter foto (LUT) per template');
+  console.log('\n▶ Filter foto (LUT): koleksi di Pengaturan photobooth, dipilih tamu');
   await pg.evaluate(() => {
     __playgroundbooth.show('admin');
   });
-  await pg.locator('#coupleList .cp-row').first().click();
-  await tunggu(300);
-  await pg.locator('#tplList .tpl-row button', { hasText: 'Edit' }).click();
+  await pg.locator('#btnSetPhoto').scrollIntoViewIfNeeded();
+  await pg.click('#btnSetPhoto');
   await tunggu(400);
-  await pg.click('.te-tab[data-tab="filter"]');
-  await tunggu(300);
   cek(
-    (await pg.locator('#teFilter .pe-opt').count()) === 1 &&
-      /No filters yet/.test(await pg.textContent('#teFilterInfo')) &&
-      !(await pg.isVisible('#teFilterManage')),
-    'tab Filter: awalnya hanya "Tanpa filter" + ajakan menambah filter',
+    /No filters yet/.test(await pg.textContent('#filterList')) &&
+      (await pg.isVisible('#btnFilterAdd')) &&
+      /Accepted file type.*\.cube.*20 MB.*Not accepted/s.test(await pg.textContent('#filterTypes')),
+    'Pengaturan photobooth: Photo filters kosong + kartu Add filter + tipe file yang diterima',
   );
   let kubus = 'TITLE "Kebalikan"\nLUT_3D_SIZE 2\n';
   for (let b = 0; b < 2; b++)
     for (let g = 0; g < 2; g++) for (let r = 0; r < 2; r++) kubus += `${1 - r} ${1 - g} ${1 - b}\n`;
-  await pg.setInputFiles('#teFilterFile', { name: 'foto.jpg', mimeType: 'image/jpeg', buffer: Buffer.from('x') });
+  await pg.setInputFiles('#filterFile', { name: 'foto.jpg', mimeType: 'image/jpeg', buffer: Buffer.from('x') });
   await tunggu(200);
-  cek(/ending in \.cube/.test(await pg.textContent('#teMsg')), 'file selain .cube ditolak di editor');
-  await pg.setInputFiles('#teFilterFile', {
+  cek(/ending in \.cube/.test(await pg.textContent('#filterMsg')), 'file selain .cube ditolak');
+  await pg.setInputFiles('#filterFile', {
     name: 'Rusak.cube',
     mimeType: 'text/plain',
     buffer: Buffer.from('LUT_3D_SIZE 2\n0 0 0'),
   });
   await tunggu(200);
   cek(
-    /Missing color data/.test(await pg.textContent('#teMsg')),
+    /Missing color data/.test(await pg.textContent('#filterMsg')),
     'file .cube rusak ditolak dengan pesan jelas',
-    await pg.textContent('#teMsg'),
+    await pg.textContent('#filterMsg'),
   );
-  await pg.setInputFiles('#teFilterFile', {
-    name: 'Kebalikan.cube',
-    mimeType: 'text/plain',
-    buffer: Buffer.from(kubus),
-  });
+  // Beberapa file sekaligus
+  await pg.setInputFiles('#filterFile', [
+    { name: 'Kebalikan.cube', mimeType: 'text/plain', buffer: Buffer.from(kubus) },
+    { name: 'Hapus.cube', mimeType: 'text/plain', buffer: Buffer.from(kubus) },
+  ]);
   await tunggu(700);
   cek(
-    (await pg.locator('#teFilter .pe-opt').count()) === 2 &&
-      /Kebalikan/.test(await pg.textContent('#teFilter .pe-opt.on')) &&
-      /All guest photos use the "Kebalikan" filter \(100%\)/.test(await pg.textContent('#teFilterInfo')) &&
-      (await pg.isVisible('#teFilterManage')),
-    'filter .cube ditambahkan, langsung terpilih untuk template ini',
+    (await pg.locator('#filterList .filter-row').count()) === 2 &&
+      (await pg.locator('#filterList .fl-plain').count()) === 1 &&
+      /Kebalikan.*LUT 2³/.test(await pg.textContent('#filterList')) &&
+      /2 filters added/.test(await pg.textContent('#filterMsg')) &&
+      (await pg.textContent('#filterCount')) === '2 of 50',
+    'dua file .cube ditambahkan sekaligus: kartu Original + kartu tiap filter',
+    await pg.textContent('#filterList'),
   );
-  const pratinjau = await pg.evaluate(() => {
-    // foto contoh di kotak foto editor ikut difilter (warna terbalik)
-    const asli = __playgroundbooth.sampleFilterPhoto().getContext('2d').getImageData(10, 10, 1, 1).data,
-      f = __playgroundbooth.te.samplePhoto.getContext('2d').getImageData(10, 10, 1, 1).data;
-    return [Math.abs(255 - asli[0] - f[0]), Math.abs(255 - asli[2] - f[2])];
-  });
-  cek(pratinjau[0] <= 2 && pratinjau[1] <= 2, 'pratinjau editor: foto contoh di kotak foto memakai filter', pratinjau);
-  await pg.fill('#teFilterStrength', '60');
-  await pg.dispatchEvent('#teFilterStrength', 'change');
-  await tunggu(300);
-  cek(/\(60%\)/.test(await pg.textContent('#teFilterInfo')), 'kekuatan filter bisa diatur');
-  await pg.click('label.switch:has(#teFilterGuest)');
-  await tunggu(200);
+  const hapusFilter = pg.locator('#filterList .filter-row', { hasText: 'Hapus' }).locator('.fl-del');
+  await hapusFilter.click();
+  await tunggu(150);
   cek(
-    /Guests can't change it/.test(await pg.textContent('#teFilterInfo')),
-    'admin bisa mengunci filter (tamu tidak bisa menggantinya)',
+    (await pg.locator('#filterList .filter-row').count()) === 2 && /Delete\?/.test(await hapusFilter.textContent()),
+    'hapus filter: tekan pertama hanya minta konfirmasi',
+  );
+  await hapusFilter.click();
+  await tunggu(400);
+  cek(
+    (await pg.locator('#filterList .filter-row').count()) === 1 && /deleted/.test(await pg.textContent('#filterMsg')),
+    'hapus filter: tekan kedua menghapusnya',
+  );
+  await pg.click('#btnSetPhotoBack');
+  await tunggu(300);
+  await pg.locator('#coupleList .cp-row').first().click();
+  await tunggu(300);
+  await pg.locator('#tplList .tpl-row button', { hasText: 'Edit' }).click();
+  await tunggu(400);
+  cek(
+    (await layar()) === 'tpleditor' &&
+      (await pg.locator('.te-tab[data-tab="filter"], .te-pane[data-pane="filter"]').count()) === 0,
+    'editor template tidak punya tab Filter',
   );
   await pg.click('#teSave');
   await tunggu(400);
   const tplF = await pg.evaluate(() => TPL[0]);
-  cek(
-    tplF.filter === 'lut1' && tplF.filterStrength === 60 && tplF.guestPicksFilter === false,
-    'filter, kekuatan & kunci tersimpan di template',
-    [tplF.filter, tplF.filterStrength, tplF.guestPicksFilter],
-  );
-  cek(/with filter/.test(await pg.textContent('#tplList')), 'daftar template menandai template berfilter');
+  cek(!('filter' in tplF) && !('filterStrength' in tplF), 'template tersimpan tanpa data filter', tplF);
   await pg.evaluate(() => {
     __playgroundbooth.applySettings({
       ...__playgroundbooth.state.cfg,
@@ -1137,39 +1136,56 @@ async function main() {
   await pg.waitForSelector('#pbFinish', { state: 'visible', timeout: 30000 });
   await pg.click('#pbFinish');
   await tunggu(800);
-  cek(
-    (await layar()) === 'editphoto' && !(await pg.isVisible('#peTabs [data-tab="filter"]')),
-    'filter dikunci: tab Filter tidak tampil untuk tamu',
-  );
-  await pg.click('#peDone');
-  await tungguLayar('thanks');
-  cek(
-    (await pg.evaluate(() => window.FOTO.meta.filter)) === 'template: Kebalikan',
-    'foto tamu memakai filter template',
-    await pg.evaluate(() => window.FOTO.meta.filter),
-  );
-  await pg.evaluate(() => {
-    TPL[0].guestPicksFilter = true;
-  });
-  await keMenu();
-  await pg.click('#btnToPhoto');
-  await pg.click('#pbStart');
-  await pg.waitForSelector('#pbFinish', { state: 'visible', timeout: 30000 });
-  await pg.click('#pbFinish');
-  await tunggu(800);
   const opsiF = await pg.evaluate(() =>
     [...document.querySelectorAll('#peFilters .pe-opt')].map(b => b.textContent.trim()),
   );
   cek(
-    (await pg.isVisible('#peTabs [data-tab="filter"]')) &&
-      opsiF[0] === 'Kebalikan' &&
-      opsiF.length === 7 &&
-      /Kebalikan/.test(await pg.textContent('#peFilters .pe-opt.on')),
-    'filter tidak dikunci: filter template tampil pertama & terpilih, tamu bisa memilih filter lain',
+    (await layar()) === 'editphoto' &&
+      (await pg.isVisible('#peTabs [data-tab="filter"]')) &&
+      opsiF.join('|') === 'Normal|Kebalikan' &&
+      /Normal/.test(await pg.textContent('#peFilters .pe-opt.on')),
+    'tamu: tab Filter berisi Normal + filter dari aplikasi saja, Normal terpilih',
     opsiF,
+  );
+  const thumbs = await pg.evaluate(() =>
+    [...document.querySelectorAll('#peFilters .pe-opt canvas')].map(c =>
+      [...c.getContext('2d').getImageData(75, 75, 1, 1).data].slice(0, 3),
+    ),
+  );
+  cek(
+    thumbs[1].every((v, i) => Math.abs(255 - thumbs[0][i] - v) <= 3),
+    'contoh kecil filter Kebalikan = foto tamu dengan warna terbalik',
+    thumbs,
+  );
+  // Preview before & after choosing the filter, compared in the page (the canvas is big, esp. on a Mac screen).
+  // Counts pixels whose red changed a lot: mid-gray camera frames barely change when inverted, so only
+  // "clearly changed somewhere" is checked here; the exact inversion is checked on the small sample above.
+  await pg.evaluate(() => {
+    const c = document.getElementById('peCanvas');
+    window.SEBELUM = c.getContext('2d').getImageData(0, 0, c.width, c.height).data;
+  });
+  await pg.click('#peTabs [data-tab="filter"]');
+  await pg.locator('#peFilters .pe-opt', { hasText: 'Kebalikan' }).click();
+  await tunggu(300);
+  const beda = await pg.evaluate(() => {
+    const c = document.getElementById('peCanvas'),
+      d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data;
+    let n = 0;
+    for (let i = 0; i < d.length; i += 4) if (Math.abs(d[i] - window.SEBELUM[i]) > 40) n++;
+    return n;
+  });
+  cek(
+    beda > 500 && /Kebalikan/.test(await pg.textContent('#peFilters .pe-opt.on')),
+    'filter pilihan tamu dipakai di pratinjau',
+    beda,
   );
   await pg.click('#peDone');
   await tungguLayar('thanks');
+  cek(
+    (await pg.evaluate(() => window.FOTO.meta.filter)) === 'Kebalikan',
+    'foto tamu tersimpan dengan filter pilihan tamu',
+    await pg.evaluate(() => window.FOTO.meta.filter),
+  );
   await keMenu();
 
   console.log('\n▶ Hapus template');

@@ -25,7 +25,6 @@ import {
   drawPrintQr,
   SAMPLE_QR_LINK,
 } from './template-render.js';
-import { applyLut, sampleFilterPhoto, loadLut, forgetLut } from './lut.js';
 import { $, state } from './state.js';
 import { flash, resetIdle, show } from './app.js';
 
@@ -54,10 +53,7 @@ export const te = {
   dirty: false,
   cancelArmed: null,
   tab: 'design',
-  samplePhoto: null,
-  filterList: [],
 };
-let deleteFilterArmed = null;
 let deleteTemplateArmed = null;
 let templateCouple = null; // couple whose templates are being managed (not always the active couple)
 export const getTemplateCouple = () => templateCouple;
@@ -94,8 +90,7 @@ export async function listCoupleTemplates(couple = templateCouple) {
     info.className = 'tpl-info';
     info.innerHTML = `<b></b><span class="muted"></span>`;
     info.querySelector('b').textContent = t.name;
-    info.querySelector('span').textContent =
-      ((TEMPLATE_SIZES[t.size] || {}).name || t.size) + (t.filter ? ' · with filter' : '');
+    info.querySelector('span').textContent = (TEMPLATE_SIZES[t.size] || {}).name || t.size;
     const edit = document.createElement('button');
     edit.className = 'btn sm tint';
     edit.textContent = 'Edit';
@@ -139,9 +134,6 @@ function newTemplate() {
     H,
     backgroundColor: '#FFFFFF',
     ratio: '3:2',
-    filter: null,
-    filterStrength: 100,
-    guestPicksFilter: true,
     slots: photoArrangement('kisi', W, H, 3 / 2),
     texts: defaultTexts(W, H),
     qr: defaultQr(W, H), // only on prints; older templates have none until Admin turns it on
@@ -155,10 +147,7 @@ export async function openTemplateEditor(tpl) {
   te.frame = tpl ? await loadImage(tpl.frameUrl) : null;
   te.sel = { kind: 'slot', i: 0 };
   te.dirty = false;
-  te.samplePhoto = null;
   disarmCancel();
-  if (te.tpl.filterStrength == null) te.tpl.filterStrength = 100;
-  if (te.tpl.guestPicksFilter == null) te.tpl.guestPicksFilter = true;
   $('teTitle').textContent = (tpl ? 'Edit template' : 'New template') + ' · ' + templateCouple.name;
   $('teName').value = te.tpl.name;
   $('teBgStatus').textContent = te.background ? 'Image added' : 'None';
@@ -166,7 +155,6 @@ export async function openTemplateEditor(tpl) {
   show('tpleditor');
   setEditorTab('design');
   fillEditorPanel();
-  fillFilterPanel();
   fillQrPanel();
   requestAnimationFrame(fitEditorCanvas);
 }
@@ -188,12 +176,10 @@ function drawEditor() {
   const c = $('teCanvas'),
     ctx = c.getContext('2d');
   ctx.clearRect(0, 0, c.width, c.height);
-  // In the Filter tab, photo boxes show the filtered sample photo so the result is visible
-  const photos = te.tab === 'filter' ? Array(4).fill(te.samplePhoto || sampleFilterPhoto()) : [];
   drawTemplate(
     ctx,
     { tpl: te.tpl, background: te.background, frame: te.frame },
-    { scale: c.width / te.tpl.W, placeholder: true, photos },
+    { scale: c.width / te.tpl.W, placeholder: true },
   );
   drawPrintQr(ctx, te.tpl.qr, SAMPLE_QR_LINK, c.width / te.tpl.W);
   placeHandles();
@@ -340,11 +326,9 @@ function attachDrag(el, kind, i) {
 
 /* ---------------- Right panel ---------------- */
 function setEditorTab(tab) {
-  const previous = te.tab;
   te.tab = tab;
   document.querySelectorAll('.te-tab').forEach(t => t.classList.toggle('on', t.dataset.tab === tab));
   document.querySelectorAll('.te-pane').forEach(p => p.classList.toggle('on', p.dataset.pane === tab));
-  if (te.tpl && (tab === 'filter' || previous === 'filter')) drawEditor();
 }
 
 /* ---------------- QR on prints ----------------
@@ -380,110 +364,6 @@ function placeQr(corner) {
   drawEditor();
 }
 
-/* ---------------- Photo filter (LUT .cube) ---------------- */
-const templateFilterName = () => {
-  const f = te.filterList.find(x => x.id === te.tpl.filter);
-  return f ? f.name : '';
-};
-// Preview: sample photo with the chosen filter (used in the editor's photo boxes)
-async function updateFilterSample() {
-  const t = te.tpl;
-  if (!t) return;
-  const item = t.filter ? await loadLut(t.filter) : null;
-  if (te.tpl !== t) return;
-  te.samplePhoto = item ? applyLut(sampleFilterPhoto(), item.lut, (t.filterStrength ?? 100) / 100, 600) : null;
-  if (te.tab === 'filter') drawEditor();
-}
-let filterTurn = 0;
-async function fillFilterPanel() {
-  const t = te.tpl;
-  if (!t) return;
-  const turn = ++filterTurn; // the newer call wins
-  const stillCurrent = () => te.tpl === t && turn === filterTurn;
-  let items = [];
-  try {
-    items = (api.listFilters && (await api.listFilters())) || [];
-  } catch (e) {
-    console.warn('Filter list could not be loaded: ' + e.message);
-  }
-  if (!stillCurrent()) return;
-  te.filterList = items;
-  if (t.filter && !items.some(f => f.id === t.filter)) t.filter = null; // the filter was deleted
-  const prepared = await Promise.all(items.map(f => loadLut(f.id)));
-  if (!stillCurrent()) return;
-  const box = $('teFilter');
-  box.innerHTML = '';
-  const sample = sampleFilterPhoto();
-  const addOption = (lut, name, active, onPick) => {
-    const b = optionButton(box, applyLut(sample, lut, lut ? (t.filterStrength ?? 100) / 100 : 0, 150), active, onPick);
-    b.insertAdjacentText('beforeend', name);
-    return b;
-  };
-  addOption(null, 'No filter', !t.filter, () => chooseTemplateFilter(null));
-  for (const [i, f] of items.entries()) {
-    const item = prepared[i];
-    if (!item) continue;
-    addOption(item.lut, f.name, t.filter === f.id, () => chooseTemplateFilter(f.id)).dataset.filter = f.id;
-  }
-  const exists = !!t.filter,
-    k = t.filterStrength ?? 100;
-  $('teFilterManage').style.display = exists ? '' : 'none';
-  $('teFilterDelete').style.display = exists ? '' : 'none';
-  $('teFilterStrength').value = k;
-  $('teFilterStrengthValue').textContent = k + '%';
-  $('teFilterGuest').checked = t.guestPicksFilter !== false;
-  $('teFilterInfo').textContent = !exists
-    ? te.filterList.length
-      ? 'This template has no filter yet. Pick one above.'
-      : 'No filters yet. Press "Add filter (.cube)" to upload a filter file.'
-    : `All guest photos use the "${templateFilterName()}" filter (${k}%). ` +
-      (t.guestPicksFilter !== false
-        ? 'Guests can still choose another filter while editing.'
-        : "Guests can't change it.");
-  deleteFilterArmed = null;
-  $('teFilterDelete').lastChild.textContent = 'Delete this filter';
-  updateFilterSample();
-}
-function chooseTemplateFilter(id) {
-  te.tpl.filter = id;
-  te.dirty = true;
-  fillFilterPanel();
-}
-async function addFilter(file) {
-  if (!file) return;
-  if (!/\.cube$/i.test(file.name)) return flash('teMsg', 'Choose a filter file ending in .cube (3D LUT).', true);
-  if (file.size > 20 * 1024 * 1024) return flash('teMsg', 'The filter file is too large (max 20 MB).', true);
-  const r = await api.addFilter(file.name, new Uint8Array(await file.arrayBuffer()));
-  if (!r || r.error) return flash('teMsg', (r && r.error) || 'Could not add the filter.', true);
-  flash('teMsg', `Filter "${r.filter.name}" added and applied to this template.`);
-  te.tpl.filter = r.filter.id;
-  te.dirty = true;
-  fillFilterPanel();
-}
-async function deleteSelectedFilter() {
-  const id = te.tpl.filter;
-  if (!id) return;
-  if (deleteFilterArmed !== id) {
-    // press twice: the filter is removed from ALL templates
-    deleteFilterArmed = id;
-    $('teFilterDelete').lastChild.textContent = 'Sure? Removes it from every template';
-    setTimeout(() => {
-      if (deleteFilterArmed === id) {
-        deleteFilterArmed = null;
-        $('teFilterDelete').lastChild.textContent = 'Delete this filter';
-      }
-    }, 3000);
-    return;
-  }
-  const name = templateFilterName();
-  const r = await api.deleteFilter(id);
-  if (!r || r.error) return flash('teMsg', (r && r.error) || 'Could not delete the filter.', true);
-  forgetLut(id);
-  te.tpl.filter = null;
-  te.dirty = true;
-  flash('teMsg', `Filter "${name}" deleted from your collection.`);
-  fillFilterPanel();
-}
 function optionButton(box, content, active, onClick, cls = 'pe-opt') {
   const b = document.createElement('button');
   b.className = cls + (active ? ' on' : '');
@@ -876,12 +756,6 @@ export function setupTemplateEditor() {
     te.sel = { kind: 'slot', i: 0 };
     markDirty();
   };
-  $('teFilterAdd').onclick = () => $('teFilterFile').click();
-  $('teFilterFile').onchange = e => {
-    addFilter(e.target.files[0]);
-    e.target.value = '';
-  };
-  $('teFilterDelete').onclick = deleteSelectedFilter;
   $('teQrOn').onchange = e => {
     const t = te.tpl;
     if (e.target.checked) t.qr = t.qr ? { ...t.qr, enabled: true } : defaultQr(t.W, t.H);
@@ -905,20 +779,6 @@ export function setupTemplateEditor() {
     drawEditor();
   };
   document.querySelectorAll('#teQrCorners [data-corner]').forEach(b => (b.onclick = () => placeQr(b.dataset.corner)));
-  let strengthTimer = null;
-  $('teFilterStrength').oninput = e => {
-    te.tpl.filterStrength = Number(e.target.value);
-    te.dirty = true;
-    $('teFilterStrengthValue').textContent = te.tpl.filterStrength + '%';
-    cancelAnimationFrame(strengthTimer);
-    strengthTimer = requestAnimationFrame(updateFilterSample);
-  };
-  $('teFilterStrength').onchange = () => fillFilterPanel();
-  $('teFilterGuest').onchange = e => {
-    te.tpl.guestPicksFilter = e.target.checked;
-    te.dirty = true;
-    fillFilterPanel();
-  };
   window.addEventListener('resize', () => {
     if ($('tpleditor').classList.contains('on')) fitEditorCanvas();
   });

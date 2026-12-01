@@ -4,6 +4,7 @@
    Values & limits are enforced in main/pengaturan.js.
    ===================================================================== */
 import { fillDownloadQrSettings } from './download-qr.js';
+import { fillFilterSettings } from './filter-settings.js';
 import { fillPrintSettings } from './print-settings.js';
 import { SECONDS, secLabel, fillSelect, normalizeConfig, applySettings } from './settings.js';
 import { $, state } from './state.js';
@@ -78,6 +79,7 @@ async function openBoothSettings(screen) {
   if (screen === 'setphoto') {
     fillDownloadQrSettings();
     fillPrintSettings();
+    fillFilterSettings();
   }
 }
 async function saveBoothSetting(patch, msgId, msg) {

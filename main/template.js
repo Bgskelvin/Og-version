@@ -84,13 +84,8 @@ function cleanTemplate(t) {
     H,
     backgroundColor: color(t.backgroundColor, '#FFFFFF'),
     ratio: RATIOS.includes(t.ratio) ? t.ratio : null,
-    // Photo filter (.cube LUT from main/filter.js). Empty = no filter.
-    filter:
-      String(t.filter || '')
-        .replace(/[^a-z0-9_-]/gi, '')
-        .slice(0, 40) || null,
-    filterStrength: Math.round(number(t.filterStrength, 0, 100, 100)),
-    guestPicksFilter: t.guestPicksFilter !== false, // guests may still pick another filter
+    // No photo filter per template (v1.13.0): guests choose from the app's filters (main/filter.js).
+    // Older templates' filter / filterStrength / guestPicksFilter are dropped when saved again.
     slots,
     texts,
     qr,

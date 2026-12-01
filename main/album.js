@@ -16,7 +16,7 @@
    ===================================================================== */
 const fs = require('fs');
 const path = require('path');
-const { readSessions, readSettings } = require('./storage');
+const { readSessions, readSettings, readJSON, writeJSON } = require('./storage');
 const eventFolders = require('./event-folders');
 const log = require('./log');
 
@@ -459,12 +459,16 @@ const CLIENT_JS = `
 /* Write <event>/Album.html now. Returns its path, or null when there is nothing to show / it failed. */
 function writeAlbum(eventDir) {
   try {
+    const madeAt = new Date(); // before reading the sessions: a session saved after this isn't in the album
     const data = albumData(eventDir);
     const file = path.join(eventDir, eventFolders.ALBUM_FILE);
     if (!data.guests.length && !fs.existsSync(file)) return null;
     const tmp = path.join(eventFolders.systemDir(eventDir), 'album.tmp.html');
     fs.writeFileSync(tmp, albumHtml(data));
     fs.renameSync(tmp, file);
+    // When it was made, for albumStatus(). Not the file's time: file clocks are rounded (to the second on
+    // some Mac disks) or lag the app's clock (Linux), which made a fresh album look older than the last session.
+    writeJSON(madeFile(eventDir), { made: madeAt.getTime() });
     return file;
   } catch (e) {
     log.warn(`Album could not be written (${path.basename(eventDir)}): ${e.message}`);
@@ -474,11 +478,15 @@ function writeAlbum(eventDir) {
 /* For the couple page: is there an album, when was it made, how many sessions came after it,
    and how many videos are still being processed (converted, questions added, copied from the camera). */
 const BUSY = ['recording', 'processing', 'captions', 'transfer'];
+const madeFile = eventDir => path.join(eventFolders.systemDir(eventDir), 'album.json');
 function albumStatus(eventDir) {
   const file = path.join(eventDir, eventFolders.ALBUM_FILE);
   let made = null;
   try {
-    made = fs.statSync(file).mtimeMs;
+    const mtime = fs.statSync(file).mtimeMs;
+    const saved = readJSON(madeFile(eventDir), null);
+    // Albums made before album.json existed: the file's own time
+    made = saved && Number.isFinite(saved.made) ? saved.made : mtime;
   } catch {
     /* no album yet */
   }

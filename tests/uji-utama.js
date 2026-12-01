@@ -608,23 +608,18 @@ const KASUS = {
       (await panggil('rename-filter', id, 'Sore Emas')).ok && (await panggil('list-filters'))[0].name === 'Sore Emas',
       'nama filter bisa diganti',
     );
-    // Template menyimpan filter pilihan
-    let t = await panggil('save-template', {
+    // Template tidak lagi menyimpan filter (tamu memilih dari koleksi filter aplikasi)
+    const t = await panggil('save-template', {
       coupleId: 'A',
       name: 'Hangat',
       filter: id,
-      filterStrength: 250,
+      filterStrength: 60,
       guestPicksFilter: false,
     });
     cek(
-      t.ok && t.template.filter === id && t.template.filterStrength === 100 && t.template.guestPicksFilter === false,
-      'template menyimpan filter, kekuatan dibatasi 0–100%, kunci filter tamu',
+      t.ok && !('filter' in t.template) && !('filterStrength' in t.template) && !('guestPicksFilter' in t.template),
+      'template tidak menyimpan filter lagi (data filter lama dibuang saat disimpan)',
       t.template,
-    );
-    t = await panggil('save-template', { coupleId: 'A', name: 'Polos', filter: '../../x' });
-    cek(
-      t.template.filter === 'x' && t.template.guestPicksFilter === true && t.template.filterStrength === 100,
-      'id filter dibersihkan; bawaan: kekuatan 100%, tamu boleh memilih',
     );
     cek(
       (await panggil('delete-filter', id)).ok &&
@@ -3243,6 +3238,16 @@ const KASUS = {
     cek(st.made && st.newSince === 1, 'a new session after the album is counted', st);
     c = await panggil('create-album', '');
     cek(c.ok && c.newSince === 0 && album.albumData(acara).guests.length === 3, 'Create album again: up to date', c);
+    // Made in the same millisecond as the last session: still up to date (not the file's rounded clock)
+    const terakhir = Math.max(
+      ...require('../main/storage')
+        .readSessions()
+        .map(s => Date.parse(s.time)),
+    );
+    fs.writeFileSync(path.join(acara, '.playgroundbooth', 'album.json'), JSON.stringify({ made: terakhir }));
+    fs.utimesSync(path.join(acara, 'Album.html'), new Date(terakhir - 2000), new Date(terakhir - 2000));
+    st = await panggil('album-status', '');
+    cek(st.newSince === 0 && st.made === terakhir, 'album made in the same ms as the last session: up to date', st);
     const lain = await panggil('save-couple', { name: 'Ayu & Budi', questions: ['a'] });
     cek(
       /No recordings or photos/.test((await panggil('create-album', lain.couple.id)).error),

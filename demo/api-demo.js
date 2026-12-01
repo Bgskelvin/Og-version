@@ -271,12 +271,6 @@
       H,
       backgroundColor: warna(t.backgroundColor, '#FFFFFF'),
       ratio: RASIO.includes(t.ratio) ? t.ratio : null,
-      filter:
-        String(t.filter || '')
-          .replace(/[^a-z0-9_-]/gi, '')
-          .slice(0, 40) || null,
-      filterStrength: Math.round(angka(t.filterStrength, 0, 100, 100)),
-      guestPicksFilter: t.guestPicksFilter !== false,
       slots,
       texts,
     };

@@ -1611,3 +1611,171 @@ body.camOn .pb-safe.on {
     animation: none !important;
   }
 }
+
+/* Admin → Photo booth settings → Photo filters (src/filter-settings.js) */
+.fl-title {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+}
+.fl-title .muted {
+  font-weight: 500;
+  font-size: 14px;
+}
+.fl-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: 12px;
+  padding: 2px;
+  border-radius: var(--r-group);
+  transition: box-shadow 0.15s;
+}
+.fl-grid.drop {
+  box-shadow: 0 0 0 3px var(--accent);
+}
+.fl-card,
+.fl-add {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  border-radius: 16px;
+  overflow: hidden;
+  background: rgba(255, 255, 255, 0.72);
+  border: 1px solid rgba(255, 255, 255, 0.85);
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.06);
+}
+.fl-img {
+  width: 100%;
+  aspect-ratio: 4/3;
+  object-fit: cover;
+  display: block;
+}
+.fl-info {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 8px 12px 10px;
+  min-width: 0;
+}
+.fl-info b {
+  font-size: 15px;
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.fl-info .muted {
+  font-size: 13px;
+}
+.fl-plain {
+  background: rgba(255, 255, 255, 0.45);
+}
+.fl-del {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  min-width: 34px;
+  height: 34px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: 17px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font: 600 13px var(--font);
+  color: #fff;
+  background: rgba(28, 28, 30, 0.5);
+  -webkit-backdrop-filter: blur(10px);
+  backdrop-filter: blur(10px);
+  cursor: pointer;
+}
+.fl-del .i {
+  width: 18px;
+  height: 18px;
+}
+.fl-del.armed {
+  background: var(--red);
+  padding: 0 12px;
+}
+.fl-add {
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  min-height: 150px;
+  border: 2px dashed rgba(60, 60, 67, 0.25);
+  background: rgba(255, 255, 255, 0.4);
+  box-shadow: none;
+  color: var(--text);
+  font: inherit;
+  cursor: pointer;
+}
+.fl-add:disabled {
+  opacity: 0.45;
+}
+.fl-add b {
+  font-size: 15px;
+  font-weight: 600;
+}
+.fl-add .muted {
+  font-size: 13px;
+}
+.fl-add-ic {
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin-bottom: 4px;
+  color: #fff;
+  background: var(--accent);
+}
+.fl-empty {
+  grid-column: 2 / -1;
+  word-break: normal;
+  overflow-wrap: normal;
+  align-self: center;
+  font-size: 15px;
+  padding: 0 6px;
+}
+.fl-types {
+  margin-top: 12px;
+  padding: 12px 14px;
+  border-radius: var(--r-group);
+  background: rgba(255, 255, 255, 0.62);
+  border: 1px solid rgba(255, 255, 255, 0.8);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  font-size: 14px;
+}
+.fl-types-head {
+  font-weight: 600;
+  color: var(--text-2);
+}
+.fl-type {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.fl-ext {
+  padding: 3px 9px;
+  border-radius: 8px;
+  font:
+    600 13px ui-monospace,
+    'SF Mono',
+    Consolas,
+    monospace;
+}
+.fl-type.ok .fl-ext {
+  background: rgba(52, 199, 89, 0.16);
+  color: #1e7b3a;
+}
+.fl-type.no {
+  color: var(--text-2);
+}
+.fl-type.no .fl-ext {
+  background: var(--fill);
+  text-decoration: line-through;
+}

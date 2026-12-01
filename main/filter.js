@@ -3,8 +3,9 @@
    Stored in <data folder>/filter/:
      filters.json     [{ id, name, size, created }]
      <id>.cube        the original .cube file uploaded by the admin
-   Admin → Edit template → Filter tab: upload a .cube, choose the filter for
-   that template, set its strength. Guest photos use the template's filter.
+   Admin → Photo booth settings → Photo filters: upload / delete a .cube.
+   Admin → Edit template → Filter tab: choose the filter for that template,
+   set its strength. Guest photos use the template's filter.
    ===================================================================== */
 const { ipcMain } = require('electron');
 const fs = require('fs');
