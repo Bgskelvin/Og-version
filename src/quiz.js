@@ -13,10 +13,11 @@ import { startRecording, countdown, finishSession, abortSession, needStream } fr
 import { $, fmt, sleep, state } from './state.js';
 import { t } from './language.js';
 import { resetIdle, show } from './app.js';
+import { showGuide } from './session-guide.js';
 
 const QUIZ_COUNTDOWN = 3; // seconds of countdown before the first question
 
-const quizRounds = () => Math.min(state.cfg.quizRounds, state.cfg.quiz.length);
+export const quizRounds = () => Math.min(state.cfg.quizRounds, state.cfg.quiz.length);
 function openQuiz() {
   $('btnQuizStart').disabled = !state.cfg.quiz.length;
   if (!state.cfg.quiz.length) {
@@ -30,6 +31,7 @@ function openQuiz() {
   $('quizPre').style.display = 'flex';
   $('quizRun').style.display = 'none';
   show('quiz');
+  showGuide('quiz'); // instructions first (Admin → Display), then the Start button
 }
 function pickQuestions(n) {
   const idx = state.cfg.quiz.map((_, i) => i);

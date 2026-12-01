@@ -25,6 +25,7 @@ const SWITCHES = {
   enablePhoto: true,
   photoFlash: true, // Photobooth: screen flash effect
   askName: true, // "What's your name?" screen after Start; the guest name becomes the file name
+  sessionGuide: true, // instructions after Start on the message, quiz & photo pages (src/session-guide.js)
   printEnabled: false, // Printing: guests choose how many prints after editing (main/print.js)
 };
 const MENU = ['enableMessage', 'enableQuiz', 'enablePhoto'];

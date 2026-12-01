@@ -105,6 +105,34 @@
         <path d="M9 7L4.5 11.5 9 16" />
         <path d="M5 11.5h9a5 5 0 0 1 0 10h-2" />
       </symbol>
+      <!-- session instructions (src/session-guide.js) -->
+      <symbol id="i-focus" viewBox="0 0 24 24">
+        <path
+          d="M4 8.5V6a2 2 0 0 1 2-2h2.5M15.5 4H18a2 2 0 0 1 2 2v2.5M20 15.5V18a2 2 0 0 1-2 2h-2.5M8.5 20H6a2 2 0 0 1-2-2v-2.5"
+        />
+        <circle cx="12" cy="12" r="3" />
+      </symbol>
+      <symbol id="i-hourglass" viewBox="0 0 24 24">
+        <path
+          d="M7 4h10M7 20h10M8 4v2.5a4 4 0 0 0 1.6 3.2L12 12l2.4-2.3A4 4 0 0 0 16 6.5V4M8 20v-2.5a4 4 0 0 1 1.6-3.2L12 12l2.4 2.3a4 4 0 0 1 1.6 3.2V20"
+        />
+      </symbol>
+      <symbol id="i-record" viewBox="0 0 24 24">
+        <circle cx="12" cy="12" r="8.5" />
+        <circle cx="12" cy="12" r="3.5" />
+      </symbol>
+      <symbol id="i-heart" viewBox="0 0 24 24">
+        <path d="M12 19.5s-7.5-4.6-7.5-10A4.3 4.3 0 0 1 12 7a4.3 4.3 0 0 1 7.5 2.5c0 5.4-7.5 10-7.5 10z" />
+      </symbol>
+      <symbol id="i-ask" viewBox="0 0 24 24">
+        <path d="M5.5 4.5h13a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H11l-4.5 3.5v-3.5h-1a2 2 0 0 1-2-2v-8a2 2 0 0 1 2-2z" />
+        <path d="M10 9a2 2 0 1 1 2.8 1.8c-.5.3-.8.7-.8 1.2M12 14h.01" />
+      </symbol>
+      <symbol id="i-laugh" viewBox="0 0 24 24">
+        <circle cx="12" cy="12" r="8.5" />
+        <path d="M8 13h8a4 4 0 0 1-8 0z" />
+        <path d="M8.5 9.5l1.5-1 1.5 1M12.5 9.5l1.5-1 1.5 1" />
+      </symbol>
     </svg>
 
     <div class="atmo" aria-hidden="true"><b></b><b></b><b></b></div>
@@ -118,6 +146,18 @@
     <div id="notice" role="status"></div>
     <div id="countOverlay">
       <div class="glass"><span id="countNum">3</span></div>
+    </div>
+    <!-- Instructions after Start on the message, quiz & photo pages (src/session-guide.js) -->
+    <div id="guide" role="dialog" aria-modal="true" aria-labelledby="guideTitle">
+      <div class="guide-card glass">
+        <p class="guide-eyebrow" id="guideEyebrow"></p>
+        <h2 id="guideTitle"></h2>
+        <ol class="guide-steps" id="guideSteps"></ol>
+        <div class="guide-actions">
+          <button id="guideBack" class="btn glassy"></button>
+          <button id="guideReady" class="btn primary"></button>
+        </div>
+      </div>
     </div>
 
     <!-- 1. START SCREEN (start) -->
@@ -366,6 +406,10 @@
             <div class="item split" style="justify-content: space-between">
               <span style="width: auto">Ask the guest's name after Start</span>
               <label class="switch"><input type="checkbox" id="setAskName" /><i></i></label>
+            </div>
+            <div class="item split" style="justify-content: space-between">
+              <span style="width: auto">Show instructions before each message, quiz and photo session</span>
+              <label class="switch"><input type="checkbox" id="setSessionGuide" /><i></i></label>
             </div>
             <div class="item split" style="justify-content: space-between">
               <span style="width: auto">Full screen</span>

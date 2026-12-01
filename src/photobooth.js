@@ -15,7 +15,12 @@ import { setThanks, needStream } from './recording.js';
 import { $, sleep, state } from './state.js';
 import { t, todayDate } from './language.js';
 import { resetIdle, setNotice, show } from './app.js';
+import { showGuide } from './session-guide.js';
 const SHOTS = 4; // photos per session
+/* Photos per session, as told in the instructions (session-guide.js). Every template has 4 photo boxes
+   (main/template.js), built-in layouts too. Templates with another number of boxes need SHOTS to follow
+   the template's boxes first. */
+export const photoCount = () => SHOTS;
 // Countdown length, preview and flash effect are set in Photo booth settings (cfg)
 const COUNTDOWN = () => state.cfg.photoCountdown;
 const PREVIEW_MS = () => state.cfg.photoPreview * 1000;
@@ -252,13 +257,16 @@ function setRunningUI(on) {
   $('pbActions').style.display = 'none';
   $('pbStrip').classList.toggle('done', false);
 }
+// Webcam missing: tell the operator (a Sony/Lumix over USB doesn't need the webcam)
+function cameraMissing() {
+  if (!state.noCam || usingSony()) return false;
+  setNotice('The photo booth needs a camera. Connect a camera, then choose it in Admin.', 8000);
+  return true;
+}
 async function shoot(indices) {
   if (running) return;
   if (!needStream()) return;
-  if (state.noCam && !usingSony()) {
-    setNotice('The photo booth needs a camera. Connect a camera, then choose it in Admin.', 8000);
-    return;
-  }
+  if (cameraMissing()) return;
   const token = ++photoToken;
   disarmCancel();
   state.busy = true;
@@ -321,8 +329,10 @@ function openPhoto() {
   $('pbBackLabel').textContent = t('pb.back');
   disarmCancel();
   show('photo');
+  showGuide('photo'); // instructions first (Admin → Display), then the Start button
 }
 function startSession() {
+  if (running || state.busy || !needStream() || cameraMissing()) return;
   $('pbPre').style.display = 'none';
   $('pbBottom').style.display = 'flex';
   shoot([...Array(SHOTS).keys()]);

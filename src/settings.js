@@ -59,6 +59,7 @@ const DEFAULTS = {
   enableQuiz: true,
   enablePhoto: true,
   askName: true,
+  sessionGuide: true, // instructions before each session (session-guide.js)
   printEnabled: false, // Photo booth → Printing (print-choice.js)
   printMaxCopies: 4,
 };
@@ -106,6 +107,7 @@ export async function loadSettings() {
   $('setFullscreen').checked = s.fullscreen || s.kiosk;
   $('setFullscreen').disabled = s.kiosk;
   $('setAskName').checked = state.cfg.askName;
+  $('setSessionGuide').checked = state.cfg.sessionGuide;
   $('setGuestLanguage').value = s.language || 'en';
   $('setId').value = s.loginId;
   $('setOld').value = $('setNew').value = $('setNew2').value = '';
@@ -119,6 +121,7 @@ async function saveSetting(patch, msg) {
   $('setFullscreen').checked = s.fullscreen || s.kiosk;
   $('setFullscreen').disabled = s.kiosk;
   $('setAskName').checked = state.cfg.askName;
+  $('setSessionGuide').checked = state.cfg.sessionGuide;
   flash('setMsg', msg || 'Saved.');
 }
 async function saveLogin() {
@@ -154,6 +157,13 @@ export function setupSettings() {
       e.target.checked
         ? 'Guests will be asked to type their name after pressing Start.'
         : 'Guests go straight to the main menu without typing a name.',
+    );
+  $('setSessionGuide').onchange = e =>
+    saveSetting(
+      { sessionGuide: e.target.checked },
+      e.target.checked
+        ? 'Guests see a short how-to after pressing Start.'
+        : 'Sessions start right away, without instructions.',
     );
   $('btnSaveLogin').onclick = saveLogin;
 }

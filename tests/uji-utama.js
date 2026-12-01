@@ -135,8 +135,8 @@ const KASUS = {
       s,
     );
     cek(
-      s.enableMessage && s.enableQuiz && s.enablePhoto && s.photoFlash,
-      'semua menu & efek kilat aktif secara bawaan',
+      s.enableMessage && s.enableQuiz && s.enablePhoto && s.photoFlash && s.sessionGuide === true,
+      'semua menu, efek kilat & instruksi sebelum sesi aktif secara bawaan',
     );
     let r = await panggil('save-settings', {
       messageCountdown: 0,
@@ -145,6 +145,7 @@ const KASUS = {
       photoPreview: 0,
       photoFlash: false,
       enableQuiz: false,
+      sessionGuide: false,
     });
     cek(
       r.messageCountdown === 0 &&
@@ -152,7 +153,8 @@ const KASUS = {
         r.photoCountdown === 3 &&
         r.photoPreview === 0 &&
         !r.photoFlash &&
-        !r.enableQuiz,
+        !r.enableQuiz &&
+        r.sessionGuide === false,
       'pengaturan baru tersimpan',
       r,
     );

@@ -7,11 +7,13 @@ import { usingSony } from './sony-camera.js';
 import { startRecording, countdown, finishSession, abortSession, needStream } from './recording.js';
 import { $, fmt, state } from './state.js';
 import { resetIdle, show } from './app.js';
+import { showGuide } from './session-guide.js';
 
 function openMessage() {
   $('messagePre').style.display = 'flex';
   $('messageRec').style.display = 'none';
   show('message');
+  showGuide('message'); // instructions first (Admin → Display), then the Start button
 }
 async function startMessage() {
   if (state.busy || !needStream()) return;
