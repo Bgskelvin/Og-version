@@ -459,12 +459,16 @@ const CLIENT_JS = `
 /* Write <event>/Album.html now. Returns its path, or null when there is nothing to show / it failed. */
 function writeAlbum(eventDir) {
   try {
+    const madeAt = new Date(); // before reading the sessions: a session saved after this isn't in the album
     const data = albumData(eventDir);
     const file = path.join(eventDir, eventFolders.ALBUM_FILE);
     if (!data.guests.length && !fs.existsSync(file)) return null;
     const tmp = path.join(eventFolders.systemDir(eventDir), 'album.tmp.html');
     fs.writeFileSync(tmp, albumHtml(data));
     fs.renameSync(tmp, file);
+    // The file's time is "made" for albumStatus(). Set it exactly: the file system clock can lag the
+    // app's clock by a few ms (Linux), which made a just-made album look older than the last session.
+    fs.utimesSync(file, madeAt, madeAt);
     return file;
   } catch (e) {
     log.warn(`Album could not be written (${path.basename(eventDir)}): ${e.message}`);

@@ -1157,20 +1157,25 @@ async function main() {
     'contoh kecil filter Kebalikan = foto tamu dengan warna terbalik',
     thumbs,
   );
-  const gambar = () =>
-    pg.evaluate(() => {
-      const c = document.getElementById('peCanvas');
-      return [...c.getContext('2d').getImageData(0, 0, c.width, c.height).data];
-    });
-  const sebelum = await gambar();
+  // Preview before & after choosing the filter, compared in the page (the canvas is big, esp. on a Mac screen).
+  // Counts pixels whose red changed a lot: mid-gray camera frames barely change when inverted, so only
+  // "clearly changed somewhere" is checked here; the exact inversion is checked on the small sample above.
+  await pg.evaluate(() => {
+    const c = document.getElementById('peCanvas');
+    window.SEBELUM = c.getContext('2d').getImageData(0, 0, c.width, c.height).data;
+  });
   await pg.click('#peTabs [data-tab="filter"]');
   await pg.locator('#peFilters .pe-opt', { hasText: 'Kebalikan' }).click();
   await tunggu(300);
-  const sesudah = await gambar();
-  let beda = 0;
-  for (let i = 0; i < sebelum.length; i += 4) if (Math.abs(sebelum[i] - sesudah[i]) > 40) beda++;
+  const beda = await pg.evaluate(() => {
+    const c = document.getElementById('peCanvas'),
+      d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data;
+    let n = 0;
+    for (let i = 0; i < d.length; i += 4) if (Math.abs(d[i] - window.SEBELUM[i]) > 40) n++;
+    return n;
+  });
   cek(
-    beda > sebelum.length / 4 / 10 && /Kebalikan/.test(await pg.textContent('#peFilters .pe-opt.on')),
+    beda > 500 && /Kebalikan/.test(await pg.textContent('#peFilters .pe-opt.on')),
     'filter pilihan tamu dipakai di pratinjau',
     beda,
   );
