@@ -34,7 +34,7 @@ async function startMessage() {
     if (!recordEarly) await startRecording('message');
     if (token !== state.sessionToken) return;
     const t0 = Date.now();
-    // Length limit (Videobooth settings): recording stops by itself if the guest forgets to press Done
+    // Length limit (Videobooth settings): recording stops by itself if the guest forgets to press Stop
     const limit = state.cfg.messageMaxSeconds;
     const showTime = () => {
       const s = Math.floor((Date.now() - t0) / 1000);

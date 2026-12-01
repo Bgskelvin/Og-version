@@ -34,6 +34,9 @@
         <path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21" />
       </symbol>
       <symbol id="i-check" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5" /></symbol>
+      <symbol id="i-stop" viewBox="0 0 24 24">
+        <rect x="6.5" y="6.5" width="11" height="11" rx="2.5" fill="currentColor" />
+      </symbol>
       <symbol id="i-qr" viewBox="0 0 24 24">
         <path d="M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h2.5v2.5H14zM17.5 17.5H20V20h-2.5zM14 20h1M20 14v1" />
       </symbol>
@@ -93,17 +96,8 @@
         <rect x="3.5" y="3.5" width="17" height="17" rx="2" />
         <rect x="7" y="7" width="10" height="10" rx="1" />
       </symbol>
-      <symbol id="i-smile" viewBox="0 0 24 24">
-        <circle cx="12" cy="12" r="8.5" />
-        <path d="M8.5 14a4.5 4.5 0 0 0 7 0" />
-        <path d="M9.5 9.5h.01M14.5 9.5h.01" />
-      </symbol>
       <symbol id="i-pen" viewBox="0 0 24 24">
         <path d="M4.5 19.5c2-.3 3-1 4-2l9.5-9.5a2.1 2.1 0 0 0-3-3L5.5 14.5c-1 1-1.7 2-2 4z" />
-      </symbol>
-      <symbol id="i-undo" viewBox="0 0 24 24">
-        <path d="M9 7L4.5 11.5 9 16" />
-        <path d="M5 11.5h9a5 5 0 0 1 0 10h-2" />
       </symbol>
       <!-- session instructions (src/session-guide.js) -->
       <symbol id="i-focus" viewBox="0 0 24 24">
@@ -216,7 +210,7 @@
               ><svg class="i"><use href="#i-camera" /></svg
             ></span>
             <b data-t="home.photo">Photo booth</b
-            ><small data-t="home.photoInfo">Ambil 4 foto, lalu hias hasilnya</small>
+            ><small data-t="home.photoInfo">Ambil 4 foto, lalu edit hasilnya</small>
           </button>
         </div>
         <!-- Shown after the guest did at least one activity: "Finish & get QR" (one QR for everything),
@@ -236,7 +230,7 @@
         <div class="dock glass">
           <div class="dock-text">
             <h2 data-t="message.title">Kirim pesan</h2>
-            <p data-t="message.hint">Tekan Mulai, sampaikan pesanmu, lalu tekan Selesai.</p>
+            <p data-t="message.hint">Tekan Mulai, sampaikan pesanmu, lalu tekan Stop.</p>
           </div>
           <button id="btnMessageStart" class="btn primary" data-t="start">
             <svg class="i"><use href="#i-mic" /></svg>Mulai
@@ -246,8 +240,8 @@
       <div class="part" id="messageRec" style="display: none">
         <div class="rec"><span class="dot"></span><span id="messageTime">0:00</span></div>
         <div class="row">
-          <button id="btnFinish" class="btn go" data-t="done">
-            <svg class="i"><use href="#i-check" /></svg>Selesai
+          <button id="btnFinish" class="btn stop" data-t="stop">
+            <svg class="i"><use href="#i-stop" /></svg>Stop
           </button>
         </div>
       </div>
@@ -714,7 +708,7 @@
             </div>
           </div>
           <p class="pe-hint" style="margin: 8px 6px 0">
-            With a time limit, recording stops by itself if a guest forgets to press Done.
+            With a time limit, recording stops by itself if a guest forgets to press Stop.
           </p>
 
           <div class="group-title">Quick quiz</div>
@@ -1068,8 +1062,7 @@
       <div class="pe-wrap">
         <div class="pe-stage glass" id="peStage">
           <div class="pe-box" id="peBox">
-            <canvas id="peCanvas"></canvas><canvas id="peDraw"></canvas>
-            <div id="peStickers"></div>
+            <canvas id="peCanvas"></canvas>
             <canvas id="peQr"></canvas>
           </div>
         </div>
@@ -1090,12 +1083,6 @@
             </button>
             <button class="pe-tab" data-tab="frame" data-t="pe.tab.frame">
               <svg class="i"><use href="#i-frame" /></svg>Bingkai
-            </button>
-            <button class="pe-tab" data-tab="sticker" data-t="pe.tab.stickers">
-              <svg class="i"><use href="#i-smile" /></svg>Stiker
-            </button>
-            <button class="pe-tab" data-tab="draw" data-t="pe.tab.draw">
-              <svg class="i"><use href="#i-pen" /></svg>Coret
             </button>
           </div>
           <div class="sheet-body">
@@ -1121,35 +1108,6 @@
               <p class="pe-hint pe-frame-hint" id="peFrameHint" data-t="pe.hintTemplate">
                 Desain ini sudah punya bingkai dan tulisan sendiri.
               </p>
-            </div>
-            <div class="pe-pane" data-pane="sticker">
-              <div class="pe-sec" data-t="pe.tapToAdd">Ketuk untuk menambahkan</div>
-              <div class="pe-grid" id="peStickerList" style="grid-template-columns: repeat(4, 1fr)"></div>
-              <div class="pe-sec" data-t="pe.selectedSticker">Stiker terpilih</div>
-              <div class="pe-row">
-                <button class="btn sm tint" id="peStkSmaller" data-t="pe.smaller">Perkecil</button>
-                <button class="btn sm tint" id="peStkBigger" data-t="pe.bigger">Perbesar</button>
-                <button class="btn sm tint" id="peStkRotate" data-t="pe.rotate">Putar</button>
-                <button class="btn sm tint danger" id="peStkDelete" data-t="delete">
-                  <svg class="i"><use href="#i-trash" /></svg>Hapus
-                </button>
-              </div>
-              <p class="pe-hint" data-t="pe.hintSticker">
-                Geser stiker dengan jari. Pakai dua jari untuk memperbesar dan memutar.
-              </p>
-            </div>
-            <div class="pe-pane" data-pane="draw">
-              <div class="pe-sec" data-t="pe.color">Warna</div>
-              <div class="pe-row" id="peColors"></div>
-              <div class="pe-sec" data-t="pe.size">Ukuran</div>
-              <div class="pe-row" id="peSizes"></div>
-              <div class="pe-row" style="margin-top: 16px">
-                <button class="btn sm tint" id="peUndo" data-t="pe.undo">
-                  <svg class="i"><use href="#i-undo" /></svg>Urungkan
-                </button>
-                <button class="btn sm tint danger" id="peClear" data-t="pe.clearAll">Hapus semua</button>
-              </div>
-              <p class="pe-hint" data-t="pe.hintDraw">Tulis ucapan atau tanda tangan langsung di foto dengan jari.</p>
             </div>
           </div>
         </div>

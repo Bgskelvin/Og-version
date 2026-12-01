@@ -234,10 +234,10 @@ button {
     0 10px 30px color-mix(in srgb, var(--accent) 40%, transparent),
     inset 0 1px 0 rgba(255, 255, 255, 0.25);
 }
-.btn.go {
-  background: var(--green);
+.btn.stop {
+  background: var(--red);
   color: #fff;
-  box-shadow: 0 10px 30px rgba(52, 199, 89, 0.35);
+  box-shadow: 0 10px 30px rgba(255, 59, 48, 0.35);
 }
 .btn.glassy {
   background: var(--glass);
@@ -1398,8 +1398,8 @@ body.sonyOn #camPrevLv {
   align-items: center;
   gap: 24px;
   width: 100%;
-  max-width: 760px;
-  padding: 14px 14px 14px 28px;
+  max-width: 765px;
+  padding: 16.5px 16.5px 16.5px 30.5px;
   border-radius: 999px;
   text-align: left;
 }
@@ -1426,7 +1426,7 @@ body.sonyOn #camPrevLv {
     flex-direction: column;
     align-items: stretch;
     gap: 14px;
-    padding: 20px;
+    padding: 22.5px;
     border-radius: var(--r-card);
     text-align: center;
   }
