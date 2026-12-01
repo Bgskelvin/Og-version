@@ -21,7 +21,8 @@ const SIZES = {
   square: { W: 1200, H: 1200, name: 'Square' },
 };
 const MAX_IMAGE = 25 * 1024 * 1024; // size limit for uploaded image files
-const FONTS = ['sans', 'serif', 'script'];
+const FONTS = ['sans', 'serif', 'script']; // basic fonts; 'f:<id>' = a font copied into the app (main/fonts.js)
+const APP_FONT = /^f:[a-z0-9_-]{1,40}$/i;
 const RATIOS = ['3:2', '4:3', '16:9', '1:1', '4:5', '3:4', '2:3']; // photo box ratio (width:height)
 const IMAGES = ['background', 'frame'];
 
@@ -54,7 +55,7 @@ function cleanTemplate(t) {
     y: number(x.y, 0, H, H / 2),
     size: number(x.size, 10, 400, 60),
     color: color(x.color, '#1D1D1F'),
-    font: FONTS.includes(x.font) ? x.font : 'sans',
+    font: FONTS.includes(x.font) || APP_FONT.test(String(x.font || '')) ? x.font : 'sans',
     bold: !!x.bold,
   }));
   // QR on printed photos only (main/print.js). Square, top-left corner + side, in template pixels.

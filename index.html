@@ -973,7 +973,24 @@
                   Type <b>{couple}</b> for the couple's name and <b>{tanggal}</b> for today's date.
                 </p>
                 <div class="pe-sec">Font</div>
-                <div class="pe-row" id="teTextFont"></div>
+                <button class="te-font-btn" id="teFontOpen" type="button">
+                  <span id="teFontName">Modern</span><svg class="i chev"><use href="#i-next" /></svg>
+                </button>
+                <!-- Filled by src/font-picker.js -->
+                <div class="te-font-picker" id="teFontPicker" style="display: none">
+                  <input id="teFontSearch" class="field" placeholder="Search fonts" autocomplete="off" />
+                  <div class="te-font-list" id="teFontList"></div>
+                  <div class="pe-row" style="margin-top: 10px">
+                    <button class="btn sm tint" id="teFontUpload">
+                      <svg class="i"><use href="#i-folder" /></svg>Upload font file
+                    </button>
+                  </div>
+                  <p class="pe-hint">
+                    Choose a font from this laptop, or upload a <b>.ttf</b>, <b>.otf</b>, <b>.woff</b> or <b>.woff2</b>
+                    file. Fonts you use are copied into PlaygroundBooth, so prints look the same on every computer.
+                  </p>
+                  <input type="file" id="teFontFile" accept=".ttf,.otf,.woff,.woff2" hidden />
+                </div>
                 <div class="pe-sec">Size</div>
                 <input type="range" id="teTextSize" min="10" max="300" step="1" style="width: 100%" />
                 <div class="pe-sec">Color</div>

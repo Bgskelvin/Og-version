@@ -4,6 +4,7 @@
    Jalankan:  node tests/uji-tampilan.js        (butuh paket playwright)
    Pemasangan sekali:  npm install --save-dev playwright && npx playwright install chromium
    ===================================================================== */
+const fs = require('fs');
 const path = require('path');
 let playwright;
 try {
@@ -24,6 +25,17 @@ const cek = (ok, ...rest) => {
   return r;
 };
 const { startStaticServer } = require('./static-server');
+// A real font file for the font tests (playwright-core, a devDependency, ships one)
+const cariTtf = dir => {
+  for (const e of fs.readdirSync(dir, { withFileTypes: true })) {
+    const p = path.join(dir, e.name);
+    if (e.isDirectory()) {
+      const f = cariTtf(p);
+      if (f) return f;
+    } else if (/\.ttf$/i.test(e.name)) return p;
+  }
+  return null;
+};
 
 // When the test stops or a check fails: screenshot + what the page shows, so a failure on GitHub can be
 // understood without the computer (uji.yml uploads tests/hasil-uji/ as an artifact).
@@ -156,6 +168,24 @@ window.api = {
   getFilter: async id => { const f = (window.FLT || []).find(x => x.id === id); return f ? { ...f } : null; },
   renameFilter: async () => ({ ok: true }),
   deleteFilter: async id => { window.FLT = (window.FLT || []).filter(x => x.id !== id); return { ok: true }; },
+  // Fonts (main/fonts.js is tested in uji-utama.js). FONTBYTES = a real font file, set by the test.
+  listFonts: async () => (window.FNT || []).map(f => ({ id: f.id, family: f.family, source: f.source, bold: false })),
+  listSystemFonts: async () => ['Arial', 'Georgia', 'Zapfino'],
+  addSystemFont: async family => {
+    const ada = (window.FNT || []).find(f => f.family === family);
+    if (ada) return { ok: true, font: ada };
+    const f = { id: 'font' + ((window.FNT || []).length + 1), family, source: 'laptop' };
+    (window.FNT = window.FNT || []).push(f); return { ok: true, font: f };
+  },
+  addFontFile: async (nama, bytes) => {
+    if (bytes.length < 12) return { error: 'This is not a font file. Use .ttf, .otf, .woff or .woff2.' };
+    const f = { id: 'font' + ((window.FNT || []).length + 1), family: nama.split('.')[0], source: 'upload' };
+    (window.FNT = window.FNT || []).push(f); return { ok: true, font: f };
+  },
+  getFont: async id => {
+    const f = (window.FNT || []).find(x => x.id === id);
+    return f && window.FONTBYTES ? { ...f, regular: new Uint8Array(window.FONTBYTES), boldData: null } : null;
+  },
   // Printing (main/print.js is tested in uji-utama.js)
   printPrinters: async () => [{ name: 'DNP DS620', displayName: 'DNP DS620', isDefault: true }],
   printPhoto: async p => { window.CETAK = { copies: p.copies, layout: p.layout, guest: p.guest, image: p.image }; LOG.push('cetak ' + p.copies); return { ok: true, id: 1 }; },
@@ -732,7 +762,10 @@ async function main() {
   await pg.click('[data-tab="text"]');
   await pg.click('#teTextAdd');
   await pg.fill('#teTextContent', 'Terima kasih sudah datang');
-  await pg.locator('#teTextFont button').nth(1).click();
+  await pg.click('#teFontOpen');
+  await tunggu(300);
+  await pg.locator('#teFontList .te-font-row', { hasText: 'Classic' }).click();
+  await tunggu(100);
   cek(
     await pg.evaluate(
       () =>
@@ -743,6 +776,52 @@ async function main() {
     'teks baru ditambahkan & hurufnya bisa diganti',
     await pg.evaluate(() => __playgroundbooth.te.tpl.texts.map(t => t.text + '|' + t.font)),
   );
+  console.log('\n▶ Huruf template: huruf laptop & upload');
+  await pg.evaluate(
+    b => {
+      window.FONTBYTES = b;
+    },
+    [...fs.readFileSync(cariTtf(path.dirname(require.resolve('playwright-core/package.json'))))],
+  );
+  cek(
+    /Basic.*Modern.*Classic.*Handwriting.*On this laptop.*Arial.*Georgia.*Zapfino/s.test(
+      await pg.textContent('#teFontList'),
+    ) && (await pg.textContent('#teFontName')) === 'Classic',
+    'daftar huruf: dasar + huruf laptop, nama huruf terpilih di tombol',
+  );
+  await pg.fill('#teFontSearch', 'geo');
+  cek(
+    (await pg.locator('#teFontList .te-font-row').count()) === 1 && /Georgia/.test(await pg.textContent('#teFontList')),
+    'kotak cari menyaring huruf',
+  );
+  await pg.locator('#teFontList .te-font-row', { hasText: 'Georgia' }).click();
+  await tunggu(500);
+  cek(
+    (await pg.evaluate(() => __playgroundbooth.te.tpl.texts[2].font)) === 'f:font1' &&
+      (await pg.textContent('#teFontName')) === 'Georgia' &&
+      (await pg.evaluate(() => document.fonts.check('20px "pbf-font1"'))) &&
+      /Added to PlaygroundBooth.*Georgia/s.test(await pg.textContent('#teFontList')),
+    'huruf laptop dipilih: disalin ke aplikasi, dimuat, dan dipakai teks ini',
+    await pg.evaluate(() => __playgroundbooth.te.tpl.texts[2].font),
+  );
+  await pg.fill('#teFontSearch', '');
+  await pg.setInputFiles('#teFontFile', { name: 'foto.jpg', mimeType: 'image/jpeg', buffer: Buffer.from('x') });
+  await tunggu(200);
+  cek(/ending in \.ttf/.test(await pg.textContent('#teMsg')), 'upload: file selain huruf ditolak');
+  await pg.setInputFiles('#teFontFile', {
+    name: 'Huruf Saya.ttf',
+    mimeType: 'font/ttf',
+    buffer: fs.readFileSync(cariTtf(path.dirname(require.resolve('playwright-core/package.json')))),
+  });
+  await tunggu(500);
+  cek(
+    (await pg.evaluate(() => __playgroundbooth.te.tpl.texts[2].font)) === 'f:font2' &&
+      /Huruf Saya.*uploaded/s.test(await pg.textContent('#teFontList')),
+    'upload file huruf: ditambahkan & langsung dipakai',
+  );
+  await pg.locator('#teFontList .te-font-row', { hasText: 'Classic' }).click();
+  await pg.click('#teFontOpen');
+  cek(!(await pg.isVisible('#teFontPicker')), 'daftar huruf bisa ditutup lagi');
   await pg.click('[data-tab="design"]');
   await pg.locator('#teSize .pe-opt').nth(2).click();
   await tunggu(200);
@@ -1379,11 +1458,11 @@ async function main() {
   await tunggu(500);
   await pg.click('#peDone');
   await tungguLayar('thanks');
-  const fs = await pg.evaluate(() => ({ photos: window.FOTO, besar: SONY.besar }));
+  const fotoSony = await pg.evaluate(() => ({ photos: window.FOTO, besar: SONY.besar }));
   cek(
-    fs.photos.n === 4 && fs.photos.asli.every(n => n === fs.besar),
+    fotoSony.photos.n === 4 && fotoSony.photos.asli.every(n => n === fotoSony.besar),
     'foto asli kamera disimpan utuh (tidak diperkecil)',
-    fs,
+    fotoSony,
   );
   await keMenu();
   await bersihkan();
