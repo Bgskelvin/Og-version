@@ -13,10 +13,11 @@ import { startRecording, countdown, finishSession, abortSession, needStream } fr
 import { $, fmt, sleep, state } from './state.js';
 import { t } from './language.js';
 import { resetIdle, show } from './app.js';
+import { openGuide } from './session-guide.js';
 
 const QUIZ_COUNTDOWN = 3; // seconds of countdown before the first question
 
-const quizRounds = () => Math.min(state.cfg.quizRounds, state.cfg.quiz.length);
+export const quizRounds = () => Math.min(state.cfg.quizRounds, state.cfg.quiz.length);
 function openQuiz() {
   $('btnQuizStart').disabled = !state.cfg.quiz.length;
   if (!state.cfg.quiz.length) {
@@ -149,6 +150,7 @@ const recordingSeconds = () => Math.max(0, (Date.now() - state.recT0) / 1000);
 
 async function startQuiz() {
   if (state.busy || !needStream() || !state.cfg.quiz.length) return;
+  if (!(await openGuide('quiz')) || state.busy || state.current !== 'quiz') return;
   state.busy = true;
   resetIdle();
   const token = ++state.sessionToken;

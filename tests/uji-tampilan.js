@@ -69,7 +69,7 @@ let nextId = 0, errCb = null;
 window.fireRecError = id => errCb && errCb(id, 'ENOSPC: disk penuh');
 const ST = { quizSeconds: 2, quizRounds: 2, kiosk: false, fullscreen: false, accent: '#b08d57', loginId: 'admin', messageCountdown: 3, messageMaxSeconds: 0,
   photoCountdown: 5, photoPreview: 2, photoFlash: true, enableMessage: true, enableQuiz: true, enablePhoto: true, language: 'id',
-  printEnabled: false, printMaxCopies: 4, printer: '' };
+  printEnabled: false, printMaxCopies: 4, printer: '', sessionGuide: false };
 window.api = {
   getConfig: async () => ({ ...ST, welcome: '', colors: { accent: ST.accent } }),
   getCouples: async () => JSON.parse(JSON.stringify(CP)),
@@ -2410,6 +2410,153 @@ async function main() {
   await pg.click('#peDone');
   await tungguLayar('thanks');
   await keMenu();
+
+  console.log('\n▶ Instruksi sebelum sesi (pesan, quiz, foto)');
+  const aturCfg = c => pg.evaluate(c => __playgroundbooth.applySettings({ ...__playgroundbooth.state.cfg, ...c }), c);
+  const instruksi = () =>
+    pg.evaluate(() => ({
+      buka:
+        document.body.classList.contains('guideOn') &&
+        getComputedStyle(document.getElementById('guide')).display === 'flex',
+      judul: document.getElementById('guideTitle').textContent,
+      langkah: [...document.querySelectorAll('#guideSteps li')].map(
+        li => li.querySelector('strong').textContent + ' | ' + li.querySelector('.guide-text').textContent,
+      ),
+      ikon: [...document.querySelectorAll('#guideSteps use')].map(u => u.getAttribute('href')),
+      tombol: [document.getElementById('guideBack').textContent, document.getElementById('guideReady').textContent],
+    }));
+  await keMenu();
+  await aturCfg({
+    sessionGuide: true,
+    messageCountdown: 3,
+    messageMaxSeconds: 60,
+    quizRounds: 2,
+    quizSeconds: 15,
+    photoCountdown: 5,
+    printEnabled: true,
+  });
+  await bersihkan();
+  await pg.click('#btnToMessage');
+  await pg.click('#btnMessageStart');
+  let ins = await instruksi();
+  cek(ins.buka && ins.judul === 'Rekam pesan untuk pengantin', 'pesan: Mulai membuka instruksi', ins);
+  cek(
+    ins.langkah[1] === 'Tunggu hitungan mundur | Lalu rekam, maksimal 1 menit' &&
+      ins.ikon.join() === '#i-focus,#i-hourglass,#i-heart' &&
+      ins.tombol.join() === 'Kembali,Saya siap',
+    'pesan: batas waktu dari Admin ikut tertulis',
+    ins,
+  );
+  cek(
+    !(await pg.isVisible('#messagePre .dock')) && !(await pg.isVisible('#btnMessageBack')),
+    'pesan: kotak Mulai & tombol Kembali halaman tersembunyi di balik instruksi',
+  );
+  await tunggu(500);
+  cek(
+    (await log()).length === 0 && !(await pg.isVisible('#countOverlay')),
+    'pesan: belum merekam selama instruksi terbuka',
+    await log(),
+  );
+  await pg.click('#guideBack');
+  cek(
+    !(await instruksi()).buka && (await layar()) === 'message' && (await pg.isVisible('#btnMessageStart')),
+    'pesan: Kembali menutup instruksi, tetap di halaman pesan',
+  );
+  await pg.click('#btnMessageStart');
+  await pg.click('#guideReady');
+  cek(!(await instruksi()).buka && (await pg.isVisible('#countOverlay')), 'pesan: Saya siap → hitungan mundur mulai');
+  await tunggu(4300);
+  cek((await log()).includes('start message'), 'pesan: rekaman mulai setelah Saya siap', await log());
+  await pg.click('#btnFinish');
+  await tungguLayar('thanks');
+  await keMenu();
+
+  await aturCfg({ language: 'en', messageCountdown: 0, messageMaxSeconds: 0 });
+  await pg.click('#btnToMessage');
+  await pg.click('#btnMessageStart');
+  ins = await instruksi();
+  cek(
+    ins.judul === 'Record a message for the couple' &&
+      ins.langkah[1] === 'Recording starts right away | Take as long as you like' &&
+      ins.ikon[1] === '#i-record' &&
+      ins.tombol.join() === "Back,I'm ready",
+    'pesan (English): tanpa hitungan mundur & tanpa batas waktu',
+    ins,
+  );
+  await pg.click('#guideBack');
+  await pg.click('#btnMessageBack');
+  await tungguLayar('home');
+
+  await bersihkan();
+  // The quiz button may be off for the active couple by now: open the quiz page with 3 questions directly
+  const quizLama = await pg.evaluate(() => {
+    const st = __playgroundbooth.state,
+      lama = st.cfg.quiz;
+    st.cfg.quiz = ['Q satu', 'Q dua', 'Q tiga'];
+    __playgroundbooth.show('quiz');
+    return lama;
+  });
+  await pg.click('#btnQuizStart');
+  ins = await instruksi();
+  cek(
+    ins.judul === 'How well do you know the couple?' &&
+      ins.langkah.join(' / ') ===
+        'Read each question | 2 questions, one at a time / Answer out loud | 15 seconds per question / No wrong answers | The funnier, the better',
+    'quiz: jumlah pertanyaan & lama jawaban dari Admin',
+    ins,
+  );
+  await pg.click('#guideBack');
+  await aturCfg({ quizRounds: 1, quizSeconds: 30 });
+  await pg.click('#btnQuizStart');
+  ins = await instruksi();
+  cek(
+    ins.langkah[0] === 'Read each question | 1 question' && ins.langkah[1] === 'Answer out loud | 30 seconds to answer',
+    'quiz: 1 pertanyaan ditulis tunggal',
+    ins,
+  );
+  await pg.click('#guideBack');
+  cek((await log()).length === 0, 'quiz: Kembali tidak merekam apa pun', await log());
+  await pg.evaluate(lama => {
+    __playgroundbooth.state.cfg.quiz = lama;
+    __playgroundbooth.show('home');
+  }, quizLama);
+  await tungguLayar('home');
+
+  await pg.click('#btnToPhoto');
+  await pg.click('#pbStart');
+  ins = await instruksi();
+  cek(
+    ins.judul === 'Get ready to pose' &&
+      ins.langkah.join(' / ') ===
+        '4 photos | 5-second countdown before each / New pose every shot | Smile, get silly, then go all out / Edit and print | Then get your copy by QR code' &&
+      ins.ikon.join() === '#i-camera,#i-laugh,#i-print',
+    'foto: jumlah foto, hitungan mundur & cetak menyala',
+    ins,
+  );
+  await pg.click('#guideBack');
+  cek(!(await pg.isVisible('#pbBottom')) && (await pg.isVisible('#pbStart')), 'foto: Kembali → belum memotret');
+  await aturCfg({ printEnabled: false });
+  await pg.click('#pbStart');
+  ins = await instruksi();
+  cek(
+    ins.langkah[2] === 'Edit and finish | Then get your copy by QR code' && ins.ikon[2] === '#i-wand',
+    'foto: cetak mati → "Edit and finish"',
+    ins,
+  );
+  await pg.evaluate(() => __playgroundbooth.show('home'));
+  cek(!(await instruksi()).buka, 'pindah halaman (mis. diam terlalu lama) menutup instruksi');
+  await pg.click('#btnToPhoto');
+  cek(!(await instruksi()).buka && (await pg.isVisible('#pbStart')), 'foto: dibuka lagi tanpa instruksi menggantung');
+  await pg.click('#pbBack');
+  await tungguLayar('home');
+  await aturCfg({
+    language: 'id',
+    sessionGuide: false,
+    messageCountdown: 3,
+    messageMaxSeconds: 0,
+    quizRounds: 2,
+    quizSeconds: 2,
+  });
 
   console.log('\n▶ Aplikasi dibuka lagi: Admin harus login lagi');
   await pg.evaluate(() => {

@@ -9,6 +9,7 @@ import { getTemplateCouple } from './template-editor.js';
 import { cameraModeForScreen } from './sony-camera.js';
 import { openGuestQr, renderDoneButton } from './guest-qr.js';
 import { choosePrintsByItself } from './print-choice.js';
+import { closeGuide } from './session-guide.js';
 
 // How long the Thank you page stays before going back to the main menu by itself
 const THANKS_MS = { video: 4500, photo: 6500, failed: 9000 };
@@ -40,6 +41,7 @@ export function show(name) {
     ((ARRIVAL_PAGES.includes(name) && ['start', 'name'].includes(from)) || (name === 'name' && from === 'home'));
   if (arriving) ignoreTapsUntil = performance.now() + state.arrivalGuardMs;
   state.current = name;
+  closeGuide(); // instructions open (idle, Admin): the session doesn't start
   clearTimeout(state.thanksTimer);
   $('thanks').classList.remove('leaving');
   if (name === 'start') {

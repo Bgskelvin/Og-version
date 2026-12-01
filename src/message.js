@@ -7,6 +7,7 @@ import { usingSony } from './sony-camera.js';
 import { startRecording, countdown, finishSession, abortSession, needStream } from './recording.js';
 import { $, fmt, state } from './state.js';
 import { resetIdle, show } from './app.js';
+import { openGuide } from './session-guide.js';
 
 function openMessage() {
   $('messagePre').style.display = 'flex';
@@ -15,6 +16,7 @@ function openMessage() {
 }
 async function startMessage() {
   if (state.busy || !needStream()) return;
+  if (!(await openGuide('message')) || state.busy || state.current !== 'message') return;
   state.busy = true;
   resetIdle();
   const token = ++state.sessionToken;
