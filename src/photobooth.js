@@ -15,7 +15,7 @@ import { setThanks, needStream } from './recording.js';
 import { $, sleep, state } from './state.js';
 import { t, todayDate } from './language.js';
 import { resetIdle, setNotice, show } from './app.js';
-import { openGuide } from './session-guide.js';
+import { showGuide } from './session-guide.js';
 const SHOTS = 4; // photos per session
 /* Photos per session, as told in the instructions (session-guide.js). Every template has 4 photo boxes
    (main/template.js), built-in layouts too. Templates with another number of boxes need SHOTS to follow
@@ -329,10 +329,10 @@ function openPhoto() {
   $('pbBackLabel').textContent = t('pb.back');
   disarmCancel();
   show('photo');
+  showGuide('photo', startSession); // instructions first (Admin → Display); "I'm ready" starts
 }
-async function startSession() {
+function startSession() {
   if (running || state.busy || !needStream() || cameraMissing()) return;
-  if (!(await openGuide('photo')) || running || state.current !== 'photo') return;
   $('pbPre').style.display = 'none';
   $('pbBottom').style.display = 'flex';
   shoot([...Array(SHOTS).keys()]);

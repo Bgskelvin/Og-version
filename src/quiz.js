@@ -13,7 +13,7 @@ import { startRecording, countdown, finishSession, abortSession, needStream } fr
 import { $, fmt, sleep, state } from './state.js';
 import { t } from './language.js';
 import { resetIdle, show } from './app.js';
-import { openGuide } from './session-guide.js';
+import { showGuide } from './session-guide.js';
 
 const QUIZ_COUNTDOWN = 3; // seconds of countdown before the first question
 
@@ -31,6 +31,7 @@ function openQuiz() {
   $('quizPre').style.display = 'flex';
   $('quizRun').style.display = 'none';
   show('quiz');
+  showGuide('quiz', startQuiz); // instructions first (Admin → Display); "I'm ready" starts
 }
 function pickQuestions(n) {
   const idx = state.cfg.quiz.map((_, i) => i);
@@ -150,7 +151,6 @@ const recordingSeconds = () => Math.max(0, (Date.now() - state.recT0) / 1000);
 
 async function startQuiz() {
   if (state.busy || !needStream() || !state.cfg.quiz.length) return;
-  if (!(await openGuide('quiz')) || state.busy || state.current !== 'quiz') return;
   state.busy = true;
   resetIdle();
   const token = ++state.sessionToken;
