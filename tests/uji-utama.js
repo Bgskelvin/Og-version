@@ -3351,6 +3351,16 @@ const KASUS = {
     cek(st.made && st.newSince === 1, 'a new session after the album is counted', st);
     c = await panggil('create-album', '');
     cek(c.ok && c.newSince === 0 && album.albumData(acara).guests.length === 3, 'Create album again: up to date', c);
+    // Made in the same millisecond as the last session: still up to date (not the file's rounded clock)
+    const terakhir = Math.max(
+      ...require('../main/storage')
+        .readSessions()
+        .map(s => Date.parse(s.time)),
+    );
+    fs.writeFileSync(path.join(acara, '.playgroundbooth', 'album.json'), JSON.stringify({ made: terakhir }));
+    fs.utimesSync(path.join(acara, 'Album.html'), new Date(terakhir - 2000), new Date(terakhir - 2000));
+    st = await panggil('album-status', '');
+    cek(st.newSince === 0 && st.made === terakhir, 'album made in the same ms as the last session: up to date', st);
     const lain = await panggil('save-couple', { name: 'Ayu & Budi', questions: ['a'] });
     cek(
       /No recordings or photos/.test((await panggil('create-album', lain.couple.id)).error),
