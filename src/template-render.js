@@ -63,11 +63,10 @@ export async function prepareTemplate(tpl) {
 
 /* Draw one template. `prepared` = { tpl, background, frame } from prepareTemplate().
    options.photos      canvases of photos 1-4 (empty = not drawn)
-   options.filter      CSS filter for the photos
    options.placeholder true = empty photo boxes drawn as numbered gray boxes (for the editor) */
 export function drawTemplate(ctx, prepared, options = {}) {
   const { tpl, background, frame } = prepared;
-  const { scale = 1, photos = [], filter = 'none', placeholder = false } = options;
+  const { scale = 1, photos = [], placeholder = false } = options;
   ctx.save();
   ctx.scale(scale, scale);
   ctx.fillStyle = tpl.backgroundColor || '#FFFFFF';
@@ -80,10 +79,8 @@ export function drawTemplate(ctx, prepared, options = {}) {
     if (ctx.roundRect) ctx.roundRect(s.x, s.y, s.w, s.h, s.r || 0);
     else ctx.rect(s.x, s.y, s.w, s.h);
     ctx.clip();
-    if (photos[i]) {
-      ctx.filter = filter;
-      drawCover(ctx, photos[i], s.x, s.y, s.w, s.h);
-    } else if (placeholder) {
+    if (photos[i]) drawCover(ctx, photos[i], s.x, s.y, s.w, s.h);
+    else if (placeholder) {
       ctx.fillStyle = 'rgba(120,120,128,.35)';
       ctx.fillRect(s.x, s.y, s.w, s.h);
       ctx.fillStyle = 'rgba(255,255,255,.95)';

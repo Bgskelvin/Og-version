@@ -765,6 +765,28 @@
           </p>
           <div class="note ok" id="setPhotoMsg"></div>
 
+          <div class="group-title fl-title"><span>Photo filters</span><span class="muted" id="filterCount"></span></div>
+          <!-- Filled by src/filter-settings.js: one card per filter + the "Add filter" card -->
+          <div class="fl-grid" id="filterList"></div>
+          <div class="note ok" id="filterMsg"></div>
+          <div class="fl-types" id="filterTypes">
+            <div class="fl-types-head">Accepted file type</div>
+            <div class="fl-type ok">
+              <span class="fl-ext">.cube</span>
+              <span>3D LUT color filter · max 20 MB per file · up to 50 filters</span>
+            </div>
+            <div class="fl-type no">
+              <span class="fl-ext">.jpg .png .xmp .lrtemplate .3dl</span>
+              <span>Not accepted</span>
+            </div>
+          </div>
+          <p class="pe-hint" style="margin: 8px 6px 0">
+            Guests choose from these filters while editing their photo. No filters = guests don't see a Filter tab.
+            .cube files can be exported from Photoshop (<i>File → Export → Color Lookup Tables</i>), DaVinci Resolve, or
+            come with preset packs. You can pick several files at once, or drop them on this page.
+          </p>
+          <input type="file" id="filterFile" accept=".cube" multiple hidden />
+
           <div class="group-title">Printing</div>
           <div class="group">
             <div class="item split" style="justify-content: space-between">
@@ -876,9 +898,6 @@
             <button class="pe-tab te-tab" data-tab="text">
               <svg class="i"><use href="#i-pen" /></svg>Text
             </button>
-            <button class="pe-tab te-tab" data-tab="filter">
-              <svg class="i"><use href="#i-drop" /></svg>Filter
-            </button>
             <button class="pe-tab te-tab" data-tab="print">
               <svg class="i"><use href="#i-qr" /></svg>Print QR
             </button>
@@ -967,35 +986,6 @@
                   </button>
                 </div>
               </div>
-            </div>
-            <div class="pe-pane te-pane" data-pane="filter">
-              <div class="pe-sec">Photo filter for this template</div>
-              <div class="pe-grid" id="teFilter" style="grid-template-columns: repeat(3, 1fr)"></div>
-              <div class="pe-row" style="margin-top: 10px">
-                <button class="btn sm tint" id="teFilterAdd">
-                  <svg class="i"><use href="#i-plus" /></svg>Add filter (.cube)
-                </button>
-                <button class="btn sm tint danger" id="teFilterDelete">
-                  <svg class="i"><use href="#i-trash" /></svg>Delete this filter
-                </button>
-              </div>
-              <div id="teFilterManage">
-                <div class="pe-sec">Strength <span class="muted" id="teFilterStrengthValue"></span></div>
-                <input type="range" id="teFilterStrength" min="0" max="100" step="5" style="width: 100%" />
-                <div class="group" style="margin-top: 12px">
-                  <div class="item split" style="justify-content: space-between">
-                    <span style="width: auto">Guests may choose another filter</span>
-                    <label class="switch"><input type="checkbox" id="teFilterGuest" /><i></i></label>
-                  </div>
-                </div>
-              </div>
-              <p class="pe-hint" id="teFilterInfo" style="margin-top: 10px"></p>
-              <p class="pe-hint">
-                <b>.cube</b> files (3D LUT) can be exported from Photoshop (<i>File → Export → Color Lookup Tables</i>),
-                DaVinci Resolve, or come with preset packs. Filters you add can be used in every template. The preview
-                on the left uses a sample photo.
-              </p>
-              <input type="file" id="teFilterFile" accept=".cube" hidden />
             </div>
             <div class="pe-pane te-pane" data-pane="print">
               <div class="group">
