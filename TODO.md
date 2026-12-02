@@ -26,7 +26,7 @@ Ini tidak bisa dikerjakan Claude karena butuh alat asli, akun, atau keputusan Gu
 
 ### Keputusan
 
-- [ ] **PR #26 `feature/demo-print`** (v1.12.0, 20 Nov): diperbarui supaya bisa di-merge, atau ditutup?
+- [ ] **PR #26 `feature/demo-print`**: isinya sudah masuk ke `feature/demo-all-features` (v1.15.1). Tutup PR #26 di GitHub (tombol Close, tanpa merge).
 - [ ] **Keamanan Admin** (`feature/admin-security`): sedang ditunda. Wajib sebelum aplikasi dijual. Kapan dikerjakan?
 - [ ] **Folder rekaman bawaan** masih `Documents/VideoboothRecordings`. Mau diganti ke `Documents/PlaygroundBooth`?
 - [ ] **Project claude.ai** masih bernama "Leura side project". Ganti nama kalau mau.
@@ -48,6 +48,7 @@ Urutan = saran prioritas. Satu baris = satu branch.
 
 ## Sudah selesai (terbaru)
 
+- v1.15.1 (2 Des): demo HP dengan semua fitur menyala (petunjuk sesi, cetak disimulasikan, 4 filter contoh, upload huruf template, Album), dipasang ke demo.playgroundbooth.workers.dev.
 - v1.15.0 (2 Des): editor template dirapikan (di dalam kertas, tanggal acara, perubahan tidak hilang, foto contoh, garis aman cetak, Duplicate).
 - v1.14.0 (1 Des): huruf template dari laptop, upload huruf, dan 4 huruf bawaan.
 - v1.13.0 (1 Des): instruksi sebelum sesi, tombol Stop merah, filter foto dari Photo booth settings.
