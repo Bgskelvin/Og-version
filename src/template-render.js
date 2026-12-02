@@ -6,7 +6,7 @@
    Template data fields (backgroundColor, backgroundUrl, frameUrl, changed, …)
    come from main/template.js.
    ===================================================================== */
-import { todayDate } from './language.js';
+import { eventDateText } from './language.js';
 import { state } from './state.js';
 import { paintQr } from './qr.js';
 import { isAppFont, appFontFamily, loadTemplateFonts } from './fonts.js';
@@ -31,18 +31,19 @@ export function fontStack(key, family) {
   return `"${appFontFamily(key)}", ${name ? `"${name}", ` : ''}${TEMPLATE_FONTS.sans}`;
 }
 
-// {couple} and {tanggal} are filled in automatically when the photo is made.
-// In the template editor, {couple} uses the name of the couple being edited (null = active couple).
-let templateCoupleName = null;
-export const setTemplateCoupleName = name => {
-  templateCoupleName = name;
+// {couple} and {date} are filled in automatically when the photo is made ({tanggal} = old name of {date}).
+// {date} = the couple's event date (couple page → Event date), or today when none is set.
+// In the template editor, they come from the couple being edited (null = active couple).
+let templateCouple = null;
+export const setTemplateCouple = couple => {
+  templateCouple = couple;
 };
 export function fillTemplateText(text) {
-  const date = todayDate(); // date format follows the guest screen language
-  const name = templateCoupleName !== null ? templateCoupleName : state.activeCouple ? state.activeCouple.name : '';
+  const couple = templateCouple || state.activeCouple;
+  const date = eventDateText(couple && couple.eventDate); // date format follows the guest screen language
   return String(text || '')
-    .replace(/\{couple\}/gi, name)
-    .replace(/\{tanggal\}/gi, date);
+    .replace(/\{couple\}/gi, couple ? couple.name : '')
+    .replace(/\{(date|tanggal)\}/gi, date);
 }
 const textFont = t => `${t.bold ? 700 : 400} ${t.size}px ${fontStack(t.font, t.fontFamily)}`;
 
@@ -243,7 +244,7 @@ export function defaultTexts(W, H) {
     },
     {
       id: 't2',
-      text: '{tanggal}',
+      text: '{date}',
       x: W / 2,
       y: Math.round(H * (landscape ? 0.95 : 0.96)),
       size: Math.round(s * 0.03),

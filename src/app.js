@@ -4,7 +4,7 @@
    ===================================================================== */
 import { renderGreeting, startGuest } from './guest-name.js';
 import { $, SCREENS, newVisitId, state } from './state.js';
-import { setTemplateCoupleName } from './template-render.js';
+import { setTemplateCouple } from './template-render.js';
 import { getTemplateCouple } from './template-editor.js';
 import { cameraModeForScreen } from './sony-camera.js';
 import { openGuestQr, renderDoneButton } from './guest-qr.js';
@@ -73,11 +73,9 @@ export function show(name) {
       home.add('enter');
     }
   }
-  // {couple} in the template preview = the couple being edited, only while on the couple page/editor.
+  // {couple} & {date} in the template preview = the couple being edited, only while on the couple page/editor.
   // On other pages (including guest photos) it's always the active couple.
-  setTemplateCoupleName(
-    ['coupleForm', 'tpleditor'].includes(name) && getTemplateCouple() ? getTemplateCouple().name : null,
-  );
+  setTemplateCouple(['coupleForm', 'tpleditor'].includes(name) && getTemplateCouple() ? getTemplateCouple() : null);
   SCREENS.forEach(s => $(s).classList.toggle('on', s === name));
   cameraModeForScreen(name); // Sony camera: video/photo mode to match the page
   document.body.classList.toggle('camOn', ['home', 'message', 'quiz', 'photo'].includes(name));

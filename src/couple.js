@@ -133,6 +133,7 @@ function openCouplePage(c, keepForm = false) {
   if (keepForm) return; // form content unchanged (after saving a new couple)
   $('fName').value = c ? c.name : '';
   $('fWelcome').value = c ? c.welcome || '' : '';
+  $('fEventDate').value = c ? c.eventDate || '' : '';
   const qs = c ? c.questions : [];
   document.querySelectorAll('.qIn').forEach((inp, i) => {
     inp.value = qs[i] || '';
@@ -198,6 +199,7 @@ async function saveCouple() {
     id: state.editingId || undefined,
     name: $('fName').value,
     welcome: $('fWelcome').value,
+    eventDate: $('fEventDate').value,
     questions: [...document.querySelectorAll('.qIn')].map(i => i.value),
     menu: { message: $('fMenuMessage').checked, quiz: $('fMenuQuiz').checked, photo: $('fMenuPhoto').checked },
   };

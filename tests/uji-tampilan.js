@@ -89,7 +89,7 @@ window.api = {
     if (!c.name.trim()) return { error: 'Please enter the couple\\'s name.' };
     if (!Object.values(c.menu).some(Boolean)) return { error: 'At least one option must be on.' };
     if (c.menu.quiz && !q.length) return { error: 'Quick quiz is on: add at least 1 question, or turn Quick quiz off.' };
-    const baru = { id: c.id || 'n' + CP.couples.length, name: c.name.trim(), welcome: c.welcome, questions: q, menu: c.menu };
+    const baru = { id: c.id || 'n' + CP.couples.length, name: c.name.trim(), welcome: c.welcome, eventDate: c.eventDate || '', questions: q, menu: c.menu };
     const i = CP.couples.findIndex(x => x.id === baru.id); if (i < 0) CP.couples.push(baru); else CP.couples[i] = baru;
     return { ok: true, couple: baru, data: JSON.parse(JSON.stringify(CP)) }; },
   setActiveCouple: async id => { CP.activeId = id; return { ok: true, data: JSON.parse(JSON.stringify(CP)) }; },
@@ -158,6 +158,11 @@ window.api = {
     const i = TPL.findIndex(x => x.id === t.id); if (i < 0) TPL.push(baru); else TPL[i] = baru;
     return { ok: true, template: baru }; },
   deleteTemplate: async id => { TPL.splice(TPL.findIndex(x => x.id === id), 1); return { ok: true }; },
+  duplicateTemplate: async id => {
+    const asal = TPL.find(x => x.id === id); if (!asal) return { error: 'Template not found.' };
+    const c = { ...JSON.parse(JSON.stringify(asal)), id: 'tplcopy' + TPL.length, name: asal.name + ' (copy)', changed: Date.now() };
+    TPL.push(c); return { ok: true, template: c };
+  },
   listFilters: async () => (window.FLT || []).map(f => ({ id: f.id, name: f.name, size: f.size })),
   addFilter: async (nama, bytes) => {
     const teks = new TextDecoder().decode(bytes);
@@ -745,7 +750,12 @@ async function main() {
   );
   const posisi = await pg.evaluate(() => JSON.stringify(__playgroundbooth.te.tpl.slots.slice(0, 2)));
   await pg.click('[data-tab="photo"]');
-  await pg.locator('#teSlotChoose button').first().click();
+  await pg.locator('#teHandles .te-slot').first().click();
+  cek(
+    /Box 1 is selected/.test(await pg.textContent('#teSlotInfo')) &&
+      /Swap box 1 with box 2/.test(await pg.textContent('#teSlotSwap')),
+    'tab Photo layout: kotak dipilih dengan diketuk, tombol tukar menyebut nomornya',
+  );
   await pg.click('#teSlotSwap');
   cek(
     await pg.evaluate(
@@ -754,6 +764,48 @@ async function main() {
     ),
     'posisi foto 1 dan 2 bisa ditukar',
   );
+  // A photo box can't be dragged past the paper's edge
+  const kotak = await pg.locator('#teHandles .te-slot').first().boundingBox();
+  await pg.mouse.move(kotak.x + kotak.width / 2, kotak.y + kotak.height / 2);
+  await pg.mouse.down();
+  await pg.mouse.move(kotak.x - 2000, kotak.y - 2000, { steps: 5 });
+  await pg.mouse.up();
+  cek(
+    await pg.evaluate(() => {
+      const { W, H, slots } = __playgroundbooth.te.tpl;
+      return slots.every(s => s.x >= 0 && s.y >= 0 && s.x + s.w <= W && s.y + s.h <= H) && slots[0].x === 0;
+    }),
+    'kotak foto tidak bisa digeser keluar kertas',
+    await pg.evaluate(() => __playgroundbooth.te.tpl.slots[0]),
+  );
+  await pg.click('[data-tab="design"]');
+  const gambarEditor = () =>
+    pg.evaluate(() => {
+      const c = document.getElementById('teCanvas');
+      return c.toDataURL().length;
+    });
+  const tanpaContoh = await gambarEditor();
+  await pg.click('label.switch:has(#teSamples)');
+  await tunggu(200);
+  cek(
+    (await pg.evaluate(() => __playgroundbooth.te.samples)) && (await gambarEditor()) !== tanpaContoh,
+    'Design → foto contoh tampil di kotak foto (hanya di editor)',
+  );
+  cek(
+    await pg.evaluate(() =>
+      [...document.querySelectorAll('#teBgColor .pe-dot')].every(b => {
+        const r = b.getBoundingClientRect();
+        return r.width >= 36 && Math.abs(r.width - r.height) < 1;
+      }),
+    ),
+    'pilihan warna latar tampil sebagai bulatan warna',
+  );
+  await pg.click('label.switch:has(#teSamples)');
+  cek(
+    /dashed line.*print safe area/s.test(await pg.textContent('#tpleditor')),
+    'garis aman cetak dijelaskan di tab Design',
+  );
+  await pg.click('[data-tab="photo"]');
   await pg.locator('#teLayout .pe-opt').nth(1).click();
   cek(
     await pg.evaluate(() => __playgroundbooth.te.tpl.slots.every(s => s.x === __playgroundbooth.te.tpl.slots[0].x)),
@@ -942,7 +994,7 @@ async function main() {
   await pg.fill('#teName', 'Rustic emas 2');
   await pg.click('#teCancel');
   cek(
-    (await layar()) === 'tpleditor' && /Buang/.test(await pg.textContent('#teCancel')),
+    (await layar()) === 'tpleditor' && /Discard/.test(await pg.textContent('#teCancel')),
     'Batal dengan perubahan minta konfirmasi',
   );
   await pg.click('#teCancel');
@@ -1298,6 +1350,47 @@ async function main() {
     await pg.evaluate(() => window.FOTO.meta.filter),
   );
   await keMenu();
+
+  console.log('\n▶ Duplikat template & perubahan yang belum disimpan');
+  await pg.evaluate(() => {
+    __playgroundbooth.show('admin');
+  });
+  await pg.locator('#coupleList .cp-row').first().click();
+  await tunggu(300);
+  await pg.locator('#tplList .tpl-row button', { hasText: 'Duplicate' }).click();
+  await tunggu(400);
+  cek(
+    (await pg.evaluate(() => TPL.length)) === 2 && /Rustic emas \(copy\)/.test(await pg.textContent('#tplList')),
+    'template bisa diduplikat (nama "(copy)")',
+  );
+  await pg.locator('#tplList .tpl-row', { hasText: '(copy)' }).locator('button', { hasText: 'Edit' }).click();
+  await tunggu(400);
+  await pg.fill('#teName', 'Belum disimpan');
+  // Admin left the editor without Save/Cancel (idle → Start)
+  await pg.evaluate(() => {
+    __playgroundbooth.show('start');
+    __playgroundbooth.show('admin');
+  });
+  await pg.locator('#coupleList .cp-row').first().click();
+  await tunggu(300);
+  cek(
+    (await pg.isVisible('#tplDraft')) && /Unsaved changes: Belum disimpan/.test(await pg.textContent('#tplDraft')),
+    'perubahan template yang belum disimpan ditawarkan lagi di halaman couple',
+  );
+  await pg.click('#btnTplDraftContinue');
+  await tunggu(400);
+  cek(
+    (await layar()) === 'tpleditor' && (await pg.inputValue('#teName')) === 'Belum disimpan',
+    '"Continue editing" membuka editor dengan perubahan tadi',
+  );
+  await pg.click('#teCancel');
+  await pg.click('#teCancel');
+  await tunggu(300);
+  cek(!(await pg.isVisible('#tplDraft')), 'setelah Cancel tidak ada perubahan yang ditawarkan lagi');
+  const salinan = pg.locator('#tplList .tpl-row', { hasText: '(copy)' }).locator('button', { hasText: 'Delete' });
+  await salinan.click();
+  await pg.locator('#tplList .tpl-row button', { hasText: 'for sure' }).click();
+  await tunggu(300);
 
   console.log('\n▶ Hapus template');
   await pg.evaluate(() => {
@@ -1783,6 +1876,17 @@ async function main() {
         new Date().toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' }),
     ),
     'tanggal di template foto ditulis dalam bahasa Inggris',
+  );
+  cek(
+    (await pg.evaluate(() => {
+      const c = __playgroundbooth.state.activeCouple,
+        lama = c.eventDate;
+      c.eventDate = '2027-03-14';
+      const hasil = __playgroundbooth.fillTemplateText('{date} · {tanggal}');
+      c.eventDate = lama;
+      return hasil;
+    })) === '14 March 2027 · 14 March 2027',
+    '{date} (dan {tanggal} lama) = tanggal acara couple, bukan tanggal hari ini',
   );
   await pg.click('#peDone');
   await tungguLayar('thanks');

@@ -30,6 +30,7 @@ contextBridge.exposeInMainWorld('api', {
   listTemplates: coupleId => ipcRenderer.invoke('list-templates', coupleId),
   saveTemplate: (t, images) => ipcRenderer.invoke('save-template', t, images),
   deleteTemplate: id => ipcRenderer.invoke('delete-template', id),
+  duplicateTemplate: id => ipcRenderer.invoke('duplicate-template', id),
   listFilters: () => ipcRenderer.invoke('list-filters'),
   addFilter: (name, bytes) => ipcRenderer.invoke('add-filter', name, bytes),
   getFilter: id => ipcRenderer.invoke('get-filter', id),

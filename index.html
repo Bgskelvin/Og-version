@@ -502,6 +502,9 @@
               <span>Welcome</span
               ><input id="fWelcome" class="field" maxlength="160" placeholder="Optional" autocomplete="off" />
             </div>
+            <div class="item split">
+              <span>Event date</span><input id="fEventDate" class="field" type="date" aria-label="Event date" />
+            </div>
             <div class="item split" style="justify-content: space-between">
               <span style="width: auto">Make this the active couple</span>
               <label class="switch"><input type="checkbox" id="fActive" /><i></i></label>
@@ -537,6 +540,17 @@
             <div class="item muted">Save this couple first, then you can add photo templates here.</div>
           </div>
           <div id="cpTplBox">
+            <!-- Unsaved template edits kept after the editor was left (src/template-editor.js) -->
+            <div class="group tpl-draft" id="tplDraft" style="display: none">
+              <div class="item split tpl-row">
+                <div class="tpl-info">
+                  <b>Unsaved changes: <span id="tplDraftName"></span></b
+                  ><span class="muted">The editor was closed before you pressed Save.</span>
+                </div>
+                <button id="btnTplDraftContinue" class="btn sm primary">Continue editing</button>
+                <button id="btnTplDraftDiscard" class="btn sm tint danger">Discard</button>
+              </div>
+            </div>
             <div class="group" id="tplList"></div>
             <div class="pe-row" style="margin-top: 10px">
               <button id="btnTplNew" class="btn sm primary">
@@ -930,10 +944,17 @@
                 <button class="btn sm tint danger" id="teFrameDelete">Remove</button>
                 <span class="muted" id="teFrameStatus"></span>
               </div>
+              <div class="group" style="margin-top: 12px">
+                <div class="item split" style="justify-content: space-between">
+                  <span style="width: auto">Show sample photos in the boxes</span>
+                  <label class="switch"><input type="checkbox" id="teSamples" /><i></i></label>
+                </div>
+              </div>
               <p class="pe-hint">
                 Make your design in Canva or Photoshop at the size above. The <b>background image</b> sits behind the
                 photos. The <b>frame</b> sits in front of them: leave the photo areas empty (transparent) and save it as
-                PNG.
+                PNG. The <b>dashed line</b> is the print safe area: printers can trim up to 3 mm from each edge, so keep
+                text, faces and the QR inside it.
               </p>
               <input type="file" id="teBgFile" accept="image/png,image/jpeg" hidden />
               <input type="file" id="teFrameFile" accept="image/png" hidden />
@@ -944,9 +965,9 @@
               <p class="pe-hint" id="teRatioInfo" style="margin-top: 8px"></p>
               <div class="pe-sec">Quick layouts</div>
               <div class="pe-grid" id="teLayout" style="grid-template-columns: repeat(4, 1fr)"></div>
-              <div class="pe-sec">Selected photo</div>
-              <div class="pe-row" id="teSlotChoose"></div>
-              <div class="pe-row" style="margin-top: 10px">
+              <div class="pe-sec">Photo order</div>
+              <p class="pe-hint" id="teSlotInfo" style="margin: 0 4px 8px"></p>
+              <div class="pe-row">
                 <button class="btn sm tint" id="teSlotSwap">Swap with next photo</button>
               </div>
               <div class="pe-sec">Rounded corners</div>
@@ -970,7 +991,8 @@
                   <div class="item"><input id="teTextContent" class="field" maxlength="120" autocomplete="off" /></div>
                 </div>
                 <p class="pe-hint" style="margin-top: 6px">
-                  Type <b>{couple}</b> for the couple's name and <b>{tanggal}</b> for today's date.
+                  Type <b>{couple}</b> for the couple's name and <b>{date}</b> for the event date (couple page → Event
+                  date; today's date when none is set).
                 </p>
                 <div class="pe-sec">Font</div>
                 <button class="te-font-btn" id="teFontOpen" type="button">

@@ -458,6 +458,8 @@
         welcome: String(c.welcome || '')
           .trim()
           .slice(0, 160),
+        // Tanggal acara untuk {date} di template (kosong = hari ini)
+        eventDate: /^\d{4}-\d{2}-\d{2}$/.test(c.eventDate || '') ? c.eventDate : '',
         questions: q,
         menu,
       };
@@ -533,6 +535,21 @@
       else TPL[i] = baru;
       await simpan('templates', TPL);
       return { ok: true, template: { ...baru } };
+    },
+    duplicateTemplate: async id => {
+      await siap;
+      const asal = TPL.find(t => t.id === id);
+      if (!asal) return { error: 'Template not found.' };
+      const salinan = {
+        ...JSON.parse(JSON.stringify(asal)),
+        id: idBaru('tpl'),
+        name: (asal.name.slice(0, 53) + ' (copy)').trim(),
+        created: Date.now(),
+        changed: Date.now(),
+      };
+      TPL.push(salinan);
+      await simpan('templates', TPL);
+      return { ok: true, template: { ...salinan } };
     },
     deleteTemplate: async id => {
       await siap;

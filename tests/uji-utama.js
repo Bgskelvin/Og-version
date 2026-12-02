@@ -39,6 +39,14 @@ const KASUS = {
     cek(r.ok, 'couple aktif bisa diganti');
     r = await panggil('save-couple', { ...r.data.couples[1], name: 'Ayu & Budi (edit)' });
     cek(r.data.couples.length === 2 && r.couple.name === 'Ayu & Budi (edit)', 'edit tidak menambah couple baru');
+    const tgl = async v => (await panggil('save-couple', { ...r.couple, eventDate: v })).couple.eventDate;
+    cek(
+      (await tgl('2027-03-14')) === '2027-03-14' &&
+        (await tgl('2027-02-30')) === '' &&
+        (await tgl('14-03-2027')) === '' &&
+        (await tgl(undefined)) === '',
+      'tanggal acara disimpan (YYYY-MM-DD); tanggal yang tidak ada / format lain = kosong',
+    );
     r = await panggil('delete-couple', r.data.activeId);
     cek(
       r.ok && r.data.couples.length === 1 && r.data.activeId === r.data.couples[0].id,
@@ -519,7 +527,11 @@ const KASUS = {
     );
     cek(r.template.slots.length === 4, 'posisi foto selalu tepat 4');
     const s2 = r.template.slots[1];
-    cek(s2.w >= 40 && s2.h <= 1800 && s2.x <= 600, 'posisi foto di luar batas dirapikan', s2);
+    cek(
+      s2.w >= 40 && s2.h <= 1800 && s2.x >= 0 && s2.x + s2.w <= 600 && s2.y >= 0 && s2.y + s2.h <= 1800,
+      'posisi foto di luar batas dirapikan (seluruh kotak di dalam kertas)',
+      s2,
+    );
     cek(
       /^data:image\/jpeg;base64,/.test(r.template.backgroundUrl) &&
         /^data:image\/png;base64,/.test(r.template.frameUrl),
@@ -536,6 +548,19 @@ const KASUS = {
       'file bukan gambar ditolak',
     );
     const id = r.template.id;
+    const dup = await panggil('duplicate-template', id);
+    cek(
+      dup.ok &&
+        dup.template.id !== id &&
+        dup.template.name === 'Rustic (copy)' &&
+        dup.template.backgroundUrl === r.template.backgroundUrl &&
+        dup.template.frameUrl === r.template.frameUrl &&
+        JSON.stringify(dup.template.slots) === JSON.stringify(r.template.slots),
+      'template diduplikat beserta gambar latar & bingkai',
+      dup.template && dup.template.name,
+    );
+    cek((await panggil('duplicate-template', '../x')).error === 'Template not found.', 'duplikat: id aneh ditolak');
+    await panggil('delete-template', dup.template.id);
     r = await panggil('save-template', { ...r.template, name: 'Rustic 2' }, { background: null });
     cek(
       r.ok && !r.template.backgroundUrl && r.template.frameUrl && r.template.name === 'Rustic 2',
