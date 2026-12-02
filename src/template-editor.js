@@ -8,7 +8,7 @@
    Tab and kind values ('design', 'slot', 'text', …) match data-* attributes in index.html.
    ===================================================================== */
 import {
-  setTemplateCoupleName,
+  setTemplateCouple,
   BUILT_IN_FAMILIES,
   loadImage,
   prepareTemplate,
@@ -54,6 +54,9 @@ export const te = {
   dirty: false,
   cancelArmed: null,
   tab: 'design',
+  samples: false, // Design → Show sample photos (editor only)
+  isNew: false, // a new template (not saved yet)
+  coupleId: null, // couple of te.tpl (unsaved edits are offered on that couple's page)
 };
 let deleteTemplateArmed = null;
 let templateCouple = null; // couple whose templates are being managed (not always the active couple)
@@ -65,8 +68,8 @@ export const clearTemplateCouple = () => {
 /* ---------------- Template list on the couple page ---------------- */
 export async function listCoupleTemplates(couple = templateCouple) {
   templateCouple = couple;
-  if (state.current === 'coupleForm' || state.current === 'tpleditor')
-    setTemplateCoupleName(couple ? couple.name : null);
+  if (state.current === 'coupleForm' || state.current === 'tpleditor') setTemplateCouple(couple || null);
+  fillDraftNote(couple);
   const box = $('tplList');
   box.innerHTML = '';
   const list = couple ? await api.listTemplates(couple.id) : [];
@@ -96,6 +99,16 @@ export async function listCoupleTemplates(couple = templateCouple) {
     edit.className = 'btn sm tint';
     edit.textContent = 'Edit';
     edit.onclick = () => openTemplateEditor(t);
+    const copyBtn = document.createElement('button');
+    copyBtn.className = 'btn sm tint';
+    copyBtn.textContent = 'Duplicate';
+    copyBtn.onclick = async () => {
+      copyBtn.disabled = true;
+      const r = await api.duplicateTemplate(t.id);
+      if (!r || r.error) flash('tplMsg', (r && r.error) || 'Could not duplicate the template.', true);
+      else flash('tplMsg', `Template "${r.template.name}" made. Edit it to make your changes.`);
+      listCoupleTemplates();
+    };
     const deleteBtn = document.createElement('button');
     deleteBtn.className = 'btn sm tint danger';
     deleteBtn.textContent = 'Delete';
@@ -118,7 +131,7 @@ export async function listCoupleTemplates(couple = templateCouple) {
       else flash('tplMsg', `Template "${t.name}" deleted.`);
       listCoupleTemplates();
     };
-    row.append(mini, info, edit, deleteBtn);
+    row.append(mini, info, edit, copyBtn, deleteBtn);
     box.appendChild(row);
   }
 }
@@ -146,12 +159,18 @@ export async function openTemplateEditor(tpl) {
   te.images = {};
   te.background = tpl ? await loadImage(tpl.backgroundUrl) : null;
   te.frame = tpl ? await loadImage(tpl.frameUrl) : null;
-  await Promise.all([refreshAppFonts(), loadTemplateFonts(te.tpl, BUILT_IN_FAMILIES)]);
-  closeFontPicker();
   te.sel = { kind: 'slot', i: 0 };
   te.dirty = false;
+  te.isNew = !tpl;
+  te.coupleId = templateCouple.id;
+  await showEditor();
+}
+// Show the editor for te.tpl (a just-opened template, or unsaved edits being continued)
+async function showEditor() {
+  await Promise.all([refreshAppFonts(), loadTemplateFonts(te.tpl, BUILT_IN_FAMILIES)]);
+  closeFontPicker();
   disarmCancel();
-  $('teTitle').textContent = (tpl ? 'Edit template' : 'New template') + ' · ' + templateCouple.name;
+  $('teTitle').textContent = (te.isNew ? 'New template' : 'Edit template') + ' · ' + templateCouple.name;
   $('teName').value = te.tpl.name;
   $('teBgStatus').textContent = te.background ? 'Image added' : 'None';
   $('teFrameStatus').textContent = te.frame ? 'Frame added' : 'None';
@@ -160,6 +179,25 @@ export async function openTemplateEditor(tpl) {
   fillEditorPanel();
   fillQrPanel();
   requestAnimationFrame(fitEditorCanvas);
+}
+
+/* Unsaved edits are kept when the editor is left without Save or Cancel (Admin locked after
+   being idle, the app went back to Start). The couple page then offers to continue them. */
+const hasDraft = couple => !!(te.tpl && te.dirty && couple && te.coupleId === couple.id);
+function fillDraftNote(couple) {
+  const box = $('tplDraft');
+  box.style.display = hasDraft(couple) ? '' : 'none';
+  if (!hasDraft(couple)) return;
+  $('tplDraftName').textContent = te.tpl.name || $('teName').value.trim() || 'New template';
+}
+async function continueDraft() {
+  if (!hasDraft(templateCouple)) return fillDraftNote(templateCouple);
+  await showEditor();
+}
+function discardDraft() {
+  te.tpl = null;
+  te.dirty = false;
+  fillDraftNote(templateCouple);
 }
 
 /* ---------------- Drawing & handles ---------------- */
@@ -179,13 +217,63 @@ function drawEditor() {
   const c = $('teCanvas'),
     ctx = c.getContext('2d');
   ctx.clearRect(0, 0, c.width, c.height);
+  const scale = c.width / te.tpl.W;
   drawTemplate(
     ctx,
     { tpl: te.tpl, background: te.background, frame: te.frame },
-    { scale: c.width / te.tpl.W, placeholder: true },
+    { scale, placeholder: true, photos: te.samples ? samplePhotos() : [] },
   );
-  drawPrintQr(ctx, te.tpl.qr, SAMPLE_QR_LINK, c.width / te.tpl.W);
+  drawPrintQr(ctx, te.tpl.qr, SAMPLE_QR_LINK, scale);
+  drawSafeArea(ctx, scale);
   placeHandles();
+}
+/* Print safe area: photo printers can trim up to ±3 mm from each edge (borderless printing).
+   Shown in the editor only, as a dashed line. 3 mm at 300 dpi ≈ 35 px. */
+const SAFE_MARGIN = 35;
+function drawSafeArea(ctx, scale) {
+  const { W, H } = te.tpl,
+    m = SAFE_MARGIN * scale;
+  ctx.save();
+  ctx.setLineDash([8, 6]);
+  ctx.lineWidth = 1.5;
+  ctx.strokeStyle = 'rgba(255, 59, 48, 0.7)';
+  ctx.strokeRect(m, m, W * scale - 2 * m, H * scale - 2 * m);
+  ctx.restore();
+}
+/* Sample photos for the boxes (Design → Show sample photos): a couple in front of a soft
+   background, so Admin sees where faces fall under the PNG frame. Drawn once, 3:2. */
+let sampleCache = null;
+function samplePhotos() {
+  if (!sampleCache) {
+    const c = document.createElement('canvas');
+    c.width = 900;
+    c.height = 600;
+    const x = c.getContext('2d');
+    const bg = x.createLinearGradient(0, 0, 0, 600);
+    bg.addColorStop(0, '#E9DCCB');
+    bg.addColorStop(1, '#B9A58C');
+    x.fillStyle = bg;
+    x.fillRect(0, 0, 900, 600);
+    const person = (cx, skin, cloth, hair) => {
+      x.fillStyle = cloth; // shoulders & body
+      x.beginPath();
+      x.ellipse(cx, 600, 150, 230, 0, Math.PI, 0);
+      x.fill();
+      x.fillStyle = skin; // neck & face
+      x.fillRect(cx - 28, 300, 56, 70);
+      x.beginPath();
+      x.ellipse(cx, 255, 72, 90, 0, 0, Math.PI * 2);
+      x.fill();
+      x.fillStyle = hair;
+      x.beginPath();
+      x.ellipse(cx, 205, 78, 52, 0, Math.PI, 0);
+      x.fill();
+    };
+    person(330, '#E2B38F', '#2F3A4A', '#3A2A22');
+    person(590, '#EBC2A2', '#F7F3EE', '#4A3426');
+    sampleCache = c;
+  }
+  return [sampleCache, sampleCache, sampleCache, sampleCache];
 }
 /* Handles on top of the drawing. Existing handles are only moved (not
    recreated) so a finger that is dragging doesn't "lose" its grip. */
@@ -251,6 +339,7 @@ function placeHandles() {
   });
 }
 
+const clamp = (v, lo, hi) => Math.min(Math.max(v, lo), Math.max(lo, hi));
 // Snap to the center & edges when close
 function snap(value, candidates, distance) {
   for (const k of candidates) if (Math.abs(value - k) <= distance) return k;
@@ -280,8 +369,9 @@ function attachDrag(el, kind, i) {
     if (kind === 'slot') {
       const s = te.tpl.slots[i],
         o = start.obj;
-      s.x = Math.round(snap(o.x + dx, [0, W / 2 - o.w / 2, W - o.w], distance));
-      s.y = Math.round(snap(o.y + dy, [0, H / 2 - o.h / 2, H - o.h], distance));
+      // Stays on the paper: a box past the edge would be cut off on the print
+      s.x = Math.round(clamp(snap(o.x + dx, [0, W / 2 - o.w / 2, W - o.w], distance), 0, W - o.w));
+      s.y = Math.round(clamp(snap(o.y + dy, [0, H / 2 - o.h / 2, H - o.h], distance), 0, H - o.h));
     } else if (kind === 'resize') {
       const s = te.tpl.slots[i],
         o = start.obj,
@@ -296,8 +386,8 @@ function attachDrag(el, kind, i) {
         s.w = Math.round(w);
         s.h = Math.round(w / r);
       } else {
-        s.w = Math.round(Math.max(60, snap(o.w + dx, [W - o.x, W / 2 - o.x], distance)));
-        s.h = Math.round(Math.max(60, snap(o.h + dy, [H - o.y, H / 2 - o.y], distance)));
+        s.w = Math.round(clamp(snap(o.w + dx, [W - o.x, W / 2 - o.x], distance), 60, W - o.x));
+        s.h = Math.round(clamp(snap(o.h + dy, [H - o.y, H / 2 - o.y], distance), 60, H - o.y));
       }
     } else if (kind === 'qr') {
       const q = te.tpl.qr,
@@ -314,8 +404,11 @@ function attachDrag(el, kind, i) {
     } else {
       const t = te.tpl.texts[i],
         o = start.obj;
-      t.x = Math.round(snap(o.x + dx, [W / 2], distance));
-      t.y = Math.round(Math.min(H, Math.max(0, o.y + dy)));
+      // The whole text stays on the paper (half its width/height from each edge)
+      const half = Math.min(W / 2, (textWidth(t) + t.size * 0.4) / 2),
+        halfH = Math.min(H / 2, t.size * 0.65);
+      t.x = Math.round(clamp(snap(o.x + dx, [W / 2], distance), half, W - half));
+      t.y = Math.round(clamp(o.y + dy, halfH, H - halfH));
     }
     te.dirty = true;
     drawEditor();
@@ -395,7 +488,8 @@ function fillEditorPanel() {
       () => changeSize(key),
     );
   }
-  $('teSizeInfo').textContent = `(${t.W}×${t.H} piksel)`;
+  $('teSizeInfo').textContent =
+    `(${t.W}×${t.H} pixels)` + (t.size === 'square' ? ' · prints on 4×6 paper with white edges' : '');
   // Background color
   const wl = $('teBgColor');
   wl.innerHTML = '';
@@ -411,7 +505,7 @@ function fillEditorPanel() {
       'pe-dot',
     );
     b.style.background = w;
-    b.setAttribute('aria-label', 'Warna latar ' + w);
+    b.setAttribute('aria-label', 'Background color ' + w);
   }
   const cw = document.createElement('input');
   cw.type = 'color';
@@ -460,22 +554,11 @@ function fillEditorPanel() {
     });
     b.insertAdjacentText('beforeend', name);
   }
-  // Selected photo
-  const sp = $('teSlotChoose');
-  sp.innerHTML = '';
-  t.slots.forEach((s, i) =>
-    optionButton(
-      sp,
-      `Photo ${i + 1}`,
-      te.sel.kind === 'slot' && te.sel.i === i,
-      () => {
-        te.sel = { kind: 'slot', i };
-        fillEditorPanel();
-        placeHandles();
-      },
-      'btn sm tint',
-    ),
-  );
+  // Photo order: which camera shot goes in the selected box (tap a box to select it)
+  const n = te.sel.kind === 'slot' ? te.sel.i : 0;
+  $('teSlotInfo').textContent =
+    `Box ${n + 1} is selected (tap a box to select another). Photo ${n + 1} of the session goes here.`;
+  $('teSlotSwap').textContent = `Swap box ${n + 1} with box ${((n + 1) % t.slots.length) + 1}`;
   $('teRadius').value = t.slots[0] ? t.slots[0].r : 8;
   // Text
   const tl = $('teTextList');
@@ -644,12 +727,13 @@ function disarmCancel() {
 function cancelEditor() {
   if (te.dirty && !te.cancelArmed) {
     // unsaved changes: press twice
-    $('teCancel').textContent = 'Buang perubahan?';
+    $('teCancel').textContent = 'Discard changes?';
     te.cancelArmed = setTimeout(disarmCancel, 3000);
     return;
   }
   disarmCancel();
   te.tpl = null;
+  fillDraftNote(templateCouple);
   show('coupleForm');
 }
 
@@ -669,8 +753,15 @@ export function setupTemplateEditor() {
   $('teSave').onclick = saveTemplateEdits;
   document.querySelectorAll('.te-tab').forEach(t => (t.onclick = () => setEditorTab(t.dataset.tab)));
   $('teName').oninput = () => {
+    te.tpl.name = $('teName').value;
     te.dirty = true;
   };
+  $('teSamples').onchange = e => {
+    te.samples = e.target.checked;
+    drawEditor();
+  };
+  $('btnTplDraftContinue').onclick = continueDraft;
+  $('btnTplDraftDiscard').onclick = discardDraft;
   $('teBgChoose').onclick = () => $('teBgFile').click();
   $('teFrameChoose').onclick = () => $('teFrameFile').click();
   $('teBgFile').onchange = e => {
@@ -692,7 +783,7 @@ export function setupTemplateEditor() {
   };
   $('teSlotSwap').onclick = () => {
     const i = te.sel.kind === 'slot' ? te.sel.i : 0,
-      j = (i + 1) % 4,
+      j = (i + 1) % te.tpl.slots.length,
       s = te.tpl.slots;
     [s[i], s[j]] = [s[j], s[i]];
     te.sel = { kind: 'slot', i: j };

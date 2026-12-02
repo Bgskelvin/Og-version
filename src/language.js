@@ -246,8 +246,13 @@ export function t(key, values = {}) {
   const s = (DICTIONARY[language] && DICTIONARY[language][key]) ?? DICTIONARY.id[key] ?? key;
   return String(s).replace(/\{(\w+)\}/g, (_, k) => values[k] ?? '');
 }
-export const todayDate = () =>
-  new Date().toLocaleDateString(LOCALES[language] || 'id-ID', { day: 'numeric', month: 'long', year: 'numeric' });
+// The date written on photos: the couple's event date (YYYY-MM-DD) if Admin set one, else today.
+// Written in the guest screen language ("1 Desember 2026" / "1 December 2026").
+export function eventDateText(eventDate) {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(eventDate || '');
+  const d = m ? new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3])) : new Date();
+  return d.toLocaleDateString(LOCALES[language] || 'id-ID', { day: 'numeric', month: 'long', year: 'numeric' });
+}
 
 // Replace every text marked data-t. Only the text changes; icons inside buttons stay.
 function applyLanguage() {

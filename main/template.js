@@ -47,8 +47,9 @@ function cleanTemplate(t) {
     const w = number(s.w, 40, W, W / 2),
       h = number(s.h, 40, H, H / 4);
     return {
-      x: number(s.x, -w / 2, W - w / 2, 0),
-      y: number(s.y, -h / 2, H - h / 2, 0),
+      // On the paper: a box past the edge would be cut off on the print
+      x: number(s.x, 0, W - w, 0),
+      y: number(s.y, 0, H - h, 0),
       w,
       h,
       r: number(s.r, 0, 200, 8),
@@ -218,6 +219,31 @@ function register() {
       return { ok: true, template: listTemplates(t.coupleId).find(x => x.id === t.id) };
     } catch (err) {
       console.log('Could not save the template: ' + err.message);
+      return { error: err.message };
+    }
+  });
+
+  // A copy of a template (same couple, its images too), named "<name> (copy)"
+  ipcMain.handle('duplicate-template', (e, id) => {
+    const clean = String(id || '').replace(/[^a-z0-9_-]/gi, '');
+    const src = clean && readJSON(path.join(folder(clean), 'template.json'), null);
+    if (!src) return { error: 'Template not found.' };
+    try {
+      const now = Date.now();
+      const copy = cleanTemplate({ ...src, id: 'tpl' + now.toString(36) + Math.random().toString(36).slice(2, 6) });
+      copy.name = (src.name.slice(0, 53) + ' (copy)').trim();
+      copy.created = now;
+      copy.changed = now;
+      fs.mkdirSync(folder(copy.id), { recursive: true });
+      for (const base of IMAGES) {
+        const img = findImage(clean, base);
+        if (img) fs.copyFileSync(img, path.join(folder(copy.id), path.basename(img)));
+      }
+      writeJSON(path.join(folder(copy.id), 'template.json'), copy);
+      log.write(`Template duplicated: "${src.name}" → "${copy.name}"`);
+      return { ok: true, template: listTemplates(copy.coupleId).find(x => x.id === copy.id) };
+    } catch (err) {
+      console.log('Could not duplicate the template: ' + err.message);
       return { error: err.message };
     }
   });

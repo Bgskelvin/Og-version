@@ -48,6 +48,12 @@ function cleanMenu(m) {
   for (const k of Object.keys(MENU)) out[k] = typeof m[k] === 'boolean' ? m[k] : fallback[k];
   return out;
 }
+const validDate = v => {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(v || ''));
+  if (!m) return false;
+  const d = new Date(Date.UTC(+m[1], +m[2] - 1, +m[3]));
+  return d.getUTCMonth() === +m[2] - 1 && d.getUTCDate() === +m[3] && +m[1] >= 2000 && +m[1] <= 2100;
+};
 function cleanCouple(c) {
   return {
     menu: cleanMenu(c.menu),
@@ -58,6 +64,8 @@ function cleanCouple(c) {
     welcome: String(c.welcome || '')
       .trim()
       .slice(0, 160),
+    // Date written on photos ({date} in templates). Empty = the day the photo is taken.
+    eventDate: validDate(c.eventDate) ? c.eventDate : '',
     questions: (Array.isArray(c.questions) ? c.questions : [])
       .map(q =>
         String(q || '')

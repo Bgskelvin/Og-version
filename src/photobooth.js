@@ -13,7 +13,7 @@ import { askPrintCopies, printCanvas, printLayout, printOn, printQrSpot } from '
 import { usingSony, cameraBrand } from './sony-camera.js';
 import { setThanks, needStream } from './recording.js';
 import { $, sleep, state } from './state.js';
-import { t, todayDate } from './language.js';
+import { t, eventDateText } from './language.js';
 import { resetIdle, setNotice, show } from './app.js';
 import { showGuide } from './session-guide.js';
 const SHOTS = 4; // photos per session
@@ -458,7 +458,7 @@ function drawCover(ctx, img, x, y, w, h) {
     sh = h / s;
   ctx.drawImage(img, (img.width - sw) / 2, (img.height - sh) / 2, sw, sh, x, y, w, h);
 }
-const dateText = () => todayDate();
+const dateText = () => eventDateText(state.activeCouple && state.activeCouple.eventDate);
 
 /* Photo filters = the app's filter collection (Admin → Photo booth settings → Photo filters, .cube LUTs).
    The guest picks one for all photos ('none' = Normal). No filters in the app = no Filter tab. */
