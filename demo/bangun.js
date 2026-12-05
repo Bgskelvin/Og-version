@@ -27,6 +27,25 @@ function salinFolder(dari, ke) {
 const ubahVhVw = t =>
   t.replace(/(^|[^\w.-])(\d*\.?\d+)(vh|vw)\b/g, (m, a, n, u) => `${a}calc(${n} * var(--${u}, 1${u}))`);
 
+/* Album.html di demo = tampilan yang sama dengan aplikasi: bagian main/album.js yang hanya membuat
+   HTML (TEXT, list, escapeHtml, albumHtml, CLIENT_JS) disalin jadi window.PB_ALBUM(data).
+   Bagian yang membaca file (albumData, writeAlbum) tidak ikut. */
+function albumBrowser() {
+  const src = fs.readFileSync(path.join(AKAR, 'main', 'album.js'), 'utf8');
+  const potong = (dari, sampai) => {
+    const a = src.indexOf(dari),
+      b = src.indexOf(sampai, a);
+    if (a < 0 || b < 0) throw new Error(`Tidak menemukan bagian ini di main/album.js: ${dari} … ${sampai}`);
+    return src.slice(a, b);
+  };
+  return (
+    '/* Dibuat oleh demo/bangun.js dari main/album.js — jangan diubah di sini */\n(function () {\n' +
+    potong('const TEXT = {', '// Relative link') +
+    potong('const escapeHtml', '/* Write <event>/Album.html') +
+    'window.PB_ALBUM = albumHtml;\n})();\n'
+  );
+}
+
 function bangun() {
   fs.rmSync(KELUAR, { recursive: true, force: true });
   fs.mkdirSync(KELUAR, { recursive: true });
@@ -44,8 +63,9 @@ function bangun() {
     }
     fs.writeFileSync(p, css);
   }
-  for (const f of ['api-demo.js', 'demo.css', 'contoh-unduh.html', 'ikon-180.png', 'ikon-512.png'])
+  for (const f of ['api-demo.js', 'demo.css', 'contoh-unduh.html', 'album-view.html', 'ikon-180.png', 'ikon-512.png'])
     fs.copyFileSync(path.join(__dirname, f), path.join(KELUAR, f));
+  fs.writeFileSync(path.join(KELUAR, 'album-demo.js'), albumBrowser());
 
   let html = fs.readFileSync(path.join(AKAR, 'index.html'), 'utf8');
   const ganti = (lama, baru) => {
@@ -74,7 +94,7 @@ function bangun() {
   );
   ganti(
     '<script type="module" src="src/start.js"></script>',
-    '<script src="api-demo.js"></script>\n<script type="module" src="src/start.js"></script>',
+    '<script src="album-demo.js"></script>\n<script src="api-demo.js"></script>\n<script type="module" src="src/start.js"></script>',
   );
   fs.writeFileSync(path.join(KELUAR, 'index.html'), html);
 

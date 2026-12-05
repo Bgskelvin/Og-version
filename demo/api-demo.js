@@ -5,13 +5,17 @@
      Hanya foto hasil photobooth yang dikirim ke server demo (untuk QR).
    - Admin bisa dibuka (ID: admin, password: 1234). Perubahan hanya di HP ini.
    - QR unduh foto jalan sungguhan (lewat demo/server.mjs, foto disimpan 1 hari).
-   - Yang tidak ada di demo: kamera Sony, MP4,
+   - Semua fitur menyala: petunjuk sesi, cetak foto (disimulasikan: tidak ada
+     printer di HP), filter contoh, huruf template (upload), Album.
+   - Yang tidak ada di demo: kamera Sony/Lumix, MP4, huruf dari laptop,
      folder penyimpanan, ganti password, tutup aplikasi.
    File ini dimuat SEBELUM src/state.js. Kode aplikasi aslinya tidak diubah.
    ===================================================================== */
 (function () {
   'use strict';
   const DEMO = 'Not available in the demo.';
+  const DEMO_PRINTER = 'Demo printer'; // the only printer in the demo (prints are simulated)
+  const PRINT_SECONDS = 4; // a simulated print takes this long
   const MAKS_SESI = 20; // sesi terlama dihapus supaya memori HP tidak penuh
 
   // QR sungguhan kalau demo dibuka dari internet (https); di komputer sendiri: halaman contoh
@@ -75,6 +79,10 @@
     enablePhoto: true,
     photoFlash: true,
     askName: true,
+    sessionGuide: true,
+    printEnabled: true,
+    printMaxCopies: 4,
+    printer: DEMO_PRINTER,
     kiosk: false,
     fullscreen: false,
     camera: 'webcam',
@@ -89,6 +97,7 @@
     messageMaxSeconds: [0, 600],
     photoCountdown: [2, 10],
     photoPreview: [0, 5],
+    printMaxCopies: [1, 10],
   };
   const idBaru = p => p + Date.now() + Math.random().toString(36).slice(2, 6);
   // Demo data saved on this phone by an older version (Indonesian names), same as main/migrate.js
@@ -143,7 +152,7 @@
     if (list.map(x => updateOldDemoData(x, names)).some(Boolean)) await simpan(key, list);
     return list;
   }
-  let ST, CP, TPL, SESI;
+  let ST, CP, TPL, SESI, CETAK;
   const siap = (async () => {
     const savedSettings = await ambil('settings', {});
     if (updateOldDemoData(savedSettings, OLD_NAMES.settings)) await simpan('settings', savedSettings);
@@ -169,7 +178,56 @@
     }
     TPL = (await updateOldDemoList('templates', OLD_NAMES.template)) || [];
     SESI = (await updateOldDemoList('sessions', OLD_NAMES.session)) || [];
+    // Prints today (simulated, see printPhoto)
+    const hari = new Date().toDateString();
+    const c = await ambil('prints', null);
+    CETAK = c && c.day === hari ? c : { day: hari, printedToday: 0, sheetsToday: 0 };
+    // Sample photo filters on first open, so the guest's Filter tab is on (Admin can delete them)
+    if ((await ambil('filters', null)) === null) {
+      const daftar = [];
+      for (const [nama, fn] of FILTER_CONTOH) {
+        const item = { id: idBaru('lut'), name: nama, size: 17, created: Date.now() };
+        await simpan('filter:' + item.id, buatCube(nama, fn));
+        daftar.push(item);
+      }
+      await simpan('filters', daftar);
+    }
   })();
+  /* ---------- Sample filters (3D LUT .cube, made here; no files needed) ---------- */
+  const jepit = v => Math.min(1, Math.max(0, v));
+  const FILTER_CONTOH = [
+    ['Warm', (r, g, b) => [r * 1.06 + 0.02, g * 1.01 + 0.01, b * 0.88]],
+    [
+      'Black & white',
+      (r, g, b) => {
+        const y = 0.299 * r + 0.587 * g + 0.114 * b;
+        const k = y * y * (3 - 2 * y) * 0.35 + y * 0.65; // a bit more contrast
+        return [k, k, k];
+      },
+    ],
+    [
+      'Vintage',
+      (r, g, b) => {
+        const y = 0.299 * r + 0.587 * g + 0.114 * b;
+        const m = (a, t) => a * 0.75 + t * 0.25;
+        return [m(r, y) * 0.9 + 0.08, m(g, y) * 0.88 + 0.06, m(b, y) * 0.75 + 0.07];
+      },
+    ],
+    ['Bright', (r, g, b) => [r, g, b].map(v => Math.pow(v, 0.82) * 1.02)],
+  ];
+  function buatCube(nama, fn) {
+    const N = 17,
+      baris = [`TITLE "${nama}"`, `LUT_3D_SIZE ${N}`];
+    for (let b = 0; b < N; b++)
+      for (let g = 0; g < N; g++)
+        for (let r = 0; r < N; r++)
+          baris.push(
+            fn(r / (N - 1), g / (N - 1), b / (N - 1))
+              .map(v => jepit(v).toFixed(4))
+              .join(' '),
+          );
+    return baris.join('\n') + '\n';
+  }
   const coupleAktif = () => CP.couples.find(c => c.id === CP.activeId) || CP.couples[0];
 
   /* ---------- Catatan (log) sederhana ---------- */
@@ -224,7 +282,8 @@
     strip: { W: 600, H: 1800, name: 'Strip 2×6' },
     square: { W: 1200, H: 1200, name: 'Persegi' },
   };
-  const FONT = ['sans', 'serif', 'script'],
+  const FONT = ['sans', 'serif', 'elegant', 'script'],
+    APP_FONT = /^f:[a-z0-9_-]{1,40}$/i,
     RASIO = ['3:2', '4:3', '16:9', '1:1', '4:5', '3:4', '2:3'];
   const angka = (v, lo, hi, d) => {
     const n = Number(v);
@@ -238,8 +297,8 @@
       const w = angka(s.w, 40, W, W / 2),
         h = angka(s.h, 40, H, H / 4);
       return {
-        x: angka(s.x, -w / 2, W - w / 2, 0),
-        y: angka(s.y, -h / 2, H - h / 2, 0),
+        x: angka(s.x, 0, W - w, 0),
+        y: angka(s.y, 0, H - h, 0),
         w,
         h,
         r: angka(s.r, 0, 200, 8),
@@ -253,9 +312,29 @@
       y: angka(x.y, 0, H, H / 2),
       size: angka(x.size, 10, 400, 60),
       color: warna(x.color, '#1D1D1F'),
-      font: FONT.includes(x.font) ? x.font : 'sans',
+      font: FONT.includes(x.font) || APP_FONT.test(String(x.font || '')) ? x.font : 'sans',
+      ...(APP_FONT.test(String(x.font || '')) && x.fontFamily
+        ? {
+            fontFamily: String(x.fontFamily)
+              // eslint-disable-next-line no-control-regex -- on purpose: removes control characters
+              .replace(/[\u0000-\u001f"\\]/g, '')
+              .trim()
+              .slice(0, 60),
+          }
+        : {}),
       bold: !!x.bold,
     }));
+    // QR on printed photos only (same as main/template.js)
+    const q = t.qr && typeof t.qr === 'object' ? t.qr : null;
+    const qrSize = q ? angka(q.size, 120, Math.min(W, H) / 2, 180) : 0;
+    const qr = q
+      ? {
+          enabled: q.enabled !== false,
+          size: Math.round(qrSize),
+          x: Math.round(angka(q.x, 0, W - qrSize, W - qrSize - 40)),
+          y: Math.round(angka(q.y, 0, H - qrSize, H - qrSize - 40)),
+        }
+      : null;
     return {
       id:
         String(t.id || 'tpl' + Date.now())
@@ -273,6 +352,7 @@
       ratio: RASIO.includes(t.ratio) ? t.ratio : null,
       slots,
       texts,
+      qr,
     };
   }
   const keDataUrl = bytes =>
@@ -339,6 +419,31 @@
     document.body.appendChild(lapis);
   }
 
+  /* ---------- Album (dibuat oleh createAlbum) di atas tampilan ---------- */
+  function bukaAlbum(html) {
+    const lapis = document.createElement('div');
+    lapis.className = 'demo-album';
+    const bingkai = document.createElement('iframe');
+    bingkai.title = 'Album';
+    // Its own page: the demo's CSP would block the album's inline script (srcdoc keeps that CSP)
+    bingkai.onload = () => {
+      const d = bingkai.contentDocument;
+      // The first "load" can be the frame's blank start page (it has the demo's CSP): wait for album-view.html
+      if (!d || !/album-view\.html$/.test(d.location.pathname)) return;
+      bingkai.onload = null;
+      d.open();
+      d.write(html);
+      d.close();
+    };
+    bingkai.src = 'album-view.html';
+    const tutup = document.createElement('button');
+    tutup.className = 'btn glassy';
+    tutup.textContent = 'Close album';
+    tutup.onclick = () => lapis.remove();
+    lapis.append(bingkai, tutup);
+    document.body.appendChild(lapis);
+  }
+
   /* ---------- Unduh lewat QR (demo): foto dikirim ke server demo, disimpan 1 hari ---------- */
   function kodeBaru() {
     const huruf = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789';
@@ -389,6 +494,41 @@
     ...Object.fromEntries(Object.entries(ST).filter(([k]) => !['loginId', 'accent'].includes(k))),
   });
 
+  /* ---------- Simulated printing (counts kept per day on this phone) ---------- */
+  let cetakMenunggu = 0;
+  const cbStatusCetak = [];
+  const statusCetak = () => ({
+    printer: DEMO_PRINTER,
+    waiting: cetakMenunggu,
+    failed: 0,
+    printedToday: CETAK.printedToday,
+    sheetsToday: CETAK.sheetsToday,
+    lastError: '',
+  });
+  const kabarCetak = () => cbStatusCetak.forEach(cb => cb(statusCetak()));
+  function cetak(copies, sheets, test = false) {
+    cetakMenunggu += 1;
+    kabarCetak();
+    catat(`Cetak (demo): ${test ? 'test page' : copies + ' lembar'}`);
+    pesanLayar(
+      test
+        ? 'Demo: test page sent to the printer (no real printer in the demo).'
+        : `Demo: ${copies} print${copies === 1 ? '' : 's'} sent to the printer (no real printer in the demo).`,
+    );
+    setTimeout(async () => {
+      cetakMenunggu = Math.max(0, cetakMenunggu - 1);
+      if (!test) {
+        const hari = new Date().toDateString();
+        if (CETAK.day !== hari) Object.assign(CETAK, { day: hari, printedToday: 0, sheetsToday: 0 });
+        CETAK.printedToday += copies;
+        CETAK.sheetsToday += sheets;
+        await simpan('prints', CETAK);
+      }
+      kabarCetak();
+    }, PRINT_SECONDS * 1000);
+    return { ok: true, id: Date.now() };
+  }
+
   window.api = {
     getConfig: async () => {
       await siap;
@@ -408,6 +548,7 @@
         } else if (typeof ST_AWAL[k] === 'boolean' && typeof v === 'boolean') n[k] = v;
         else if (k === 'language' && ['id', 'en'].includes(v)) n[k] = v;
         else if (k === 'accent' && /^#[0-9a-f]{6}$/i.test(v)) n[k] = v;
+        else if (k === 'printer') n[k] = DEMO_PRINTER;
       }
       if (p && p.camera && p.camera !== 'webcam') {
         pesanLayar('Kamera Sony hanya ada di aplikasi Mac. Demo memakai kamera HP.');
@@ -719,7 +860,7 @@
       }
       catat(`Foto tersimpan: ${sesi.file}`);
       if (asli) unggahFoto(kode, result); // dikirim di belakang; halaman unduh menunggu sampai fotonya sampai
-      return { ok: true, link, code: kode || 'contoh' + Date.now() }; // "contoh…": halaman contoh (tanpa server)
+      return { ok: true, link, code: kode || 'contoh' + Date.now(), sessionId: sesi.id }; // "contoh…": halaman contoh (tanpa server)
     },
     // "Selesai & ambil QR": di demo hanya foto yang dikirim ke server (video tetap di HP), jadi QR = foto terakhir
     guestQr: async items => {
@@ -729,11 +870,139 @@
       return { link: linkFoto(/^contoh/.test(kode) ? null : kode), count: foto.length };
     },
 
+    /* Cetak foto: HP tidak punya printer. Jumlah cetak dicatat di sesi (Riwayat) dan
+       status di Admin, tamu melihat alur yang sama seperti di booth. */
+    printPrinters: async () => [{ name: DEMO_PRINTER, displayName: DEMO_PRINTER, isDefault: true }],
+    printPhoto: async p => {
+      await siap;
+      const copies = Math.round(Number(p && p.copies));
+      if (!p || !p.image || !p.image.length) return { ok: false, error: 'No print image' };
+      if (!(copies >= 1 && copies <= 10)) return { ok: false, error: 'Choose 1 to 10 copies' };
+      const s = Number.isSafeInteger(p.sessionId) && SESI.find(x => x.id === p.sessionId);
+      if (s) {
+        s.prints = (Number(s.prints) || 0) + copies;
+        await simpan('sessions', SESI);
+      }
+      return cetak(copies, p.layout === 'strip' ? Math.ceil(copies / 2) : copies);
+    },
+    printStatus: async () => {
+      await siap;
+      return statusCetak();
+    },
+    printRetry: async () => ({ ...statusCetak(), retried: 0 }),
+    printClearFailed: async () => ({ ...statusCetak(), removed: 0 }),
+    printTest: async () => cetak(0, 0, true),
+    printSessionSource: async id => {
+      const b = await ambil('media:' + id, null);
+      if (!b) return { error: 'The photo was not found on this phone.' };
+      return { image: new Uint8Array(await b.arrayBuffer()) };
+    },
+    onPrintStatus: cb => {
+      cbStatusCetak.push(cb);
+    },
+
+    /* Huruf template: hanya upload (.ttf/.otf/.woff/.woff2), disimpan di HP ini.
+       Huruf dari laptop tidak ada di demo (listSystemFonts sengaja tidak ada). */
+    listFonts: async () =>
+      (await ambil('fonts', [])).map(({ id, family, source }) => ({ id, family, source, bold: false })),
+    addFontFile: async (nama, bytes) => {
+      const b = bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes || []);
+      if (!b.length) return { error: 'The font file is empty.' };
+      if (b.length > 40 * 1024 * 1024) return { error: 'The font file is too large (max 40 MB).' };
+      const tag = String.fromCharCode(b[0], b[1], b[2], b[3]);
+      const ok =
+        ['OTTO', 'true', 'wOFF', 'wOF2'].includes(tag) || (b[0] === 0 && b[1] === 1 && b[2] === 0 && b[3] === 0);
+      if (!ok) return { error: 'This is not a font file. Use .ttf, .otf, .woff or .woff2.' };
+      const daftar = await ambil('fonts', []);
+      if (daftar.length >= 50) return { error: 'The demo allows up to 50 fonts.' };
+      const family =
+        String(nama || '')
+          .replace(/\.[^.]+$/, '')
+          // eslint-disable-next-line no-control-regex -- on purpose: removes control characters
+          .replace(/[\u0000-\u001f"\\]/g, '')
+          .trim()
+          .slice(0, 60) || 'Font ' + (daftar.length + 1);
+      const item = {
+        id: idBaru('f')
+          .toLowerCase()
+          .replace(/[^a-z0-9]/g, ''),
+        family,
+        source: 'upload',
+      };
+      await simpan('font:' + item.id, b);
+      daftar.push(item);
+      await simpan('fonts', daftar);
+      return { ok: true, font: { ...item, bold: false } };
+    },
+    getFont: async id => {
+      const item = (await ambil('fonts', [])).find(x => x.id === id);
+      const b = item && (await ambil('font:' + id, null));
+      return b ? { ...item, bold: false, regular: b, boldData: null } : null;
+    },
+
+    /* Album: sama seperti Album.html di aplikasi (main/album.js, disalin oleh demo/bangun.js),
+       dibuka di dalam demo. Foto/video diambil dari memori HP ini. */
+    albumStatus: async id => {
+      await siap;
+      const c = CP.couples.find(x => x.id === id);
+      const own = c ? SESI.filter(s => s.couple === c.name) : [];
+      const made = (await ambil('album:' + id, null)) || null;
+      return {
+        sessions: own.length,
+        made,
+        newSince: made ? own.filter(s => Date.parse(s.time) > made).length : 0,
+        processing: 0,
+      };
+    },
+    createAlbum: async id => {
+      await siap;
+      const c = CP.couples.find(x => x.id === id);
+      if (!c || !window.PB_ALBUM) return { error: 'The album could not be made.' };
+      const own = SESI.filter(s => s.couple === c.name).sort((a, b) => Date.parse(a.time) - Date.parse(b.time));
+      if (!own.length) return { error: 'No recordings or photos for this couple yet.' };
+      const made = Date.now();
+      const guests = [];
+      for (const s of own) {
+        const src = await urlMedia(s.id);
+        let g = guests.find(x => x.key === (s.visit || s.id));
+        if (!g)
+          guests.push(
+            (g = { key: s.visit || s.id, no: guests.length + 1, name: s.guest || '', time: s.time, items: [] }),
+          );
+        if (s.label === 'photo')
+          g.items.push({ kind: 'photo', src, originals: [], prints: s.prints || 0, time: s.time });
+        else
+          g.items.push({
+            kind: /^quiz/.test(s.label) ? 'quiz' : 'message',
+            src,
+            state: src ? 'ready' : 'missing',
+            seconds: s.seconds || 0,
+            time: s.time,
+          });
+      }
+      const tgl = /^\d{4}-\d{2}-\d{2}$/.test(c.eventDate || '') ? new Date(c.eventDate + 'T12:00') : new Date();
+      const html = window.PB_ALBUM({
+        lang: ST.language === 'id' ? 'id' : 'en',
+        couple: c.name,
+        date: tgl.toLocaleDateString(ST.language === 'id' ? 'id-ID' : 'en-GB', {
+          day: 'numeric',
+          month: 'long',
+          year: 'numeric',
+        }),
+        accent: ST.accent,
+        guests: guests.map(({ key, ...g }) => (void key, g)),
+      });
+      await simpan('album:' + id, made);
+      bukaAlbum(html);
+      return { ok: true, sessions: own.length, made, newSince: 0, processing: 0 };
+    },
+
     appInfo: async () => ({ demo: true, version: 'demo', installed: true, licenses: false }),
+    // QR is always on in the demo (when opened from the internet): Admin shows it on, prints get a QR
     uploadStatus: async () => ({
-      enabled: false,
-      url: '',
-      hasKey: false,
+      enabled: qrAsli(),
+      url: qrAsli() ? location.origin : '',
+      hasKey: qrAsli(),
       video: false,
       videoQuality: '720',
       waiting: 0,

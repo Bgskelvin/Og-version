@@ -132,7 +132,15 @@ async function main() {
   await pg.waitForSelector('#pbFinish', { state: 'visible', timeout: 45000 });
   await pg.click('#pbFinish');
   await tunggu(600);
+  cek(await pg.isVisible('#peTabs [data-tab="filter"]'), 'tab Filter tampil (filter contoh demo)');
+  await pg.click('#peTabs [data-tab="filter"]');
+  await tunggu(300);
+  cek((await pg.locator('#peFilters > *').count()) >= 5, 'Normal + 4 filter contoh bisa dipilih tamu');
   await pg.click('#peDone');
+  await tungguLayar('printCopies');
+  cek(true, 'cetak foto menyala: tamu memilih jumlah cetak');
+  await pg.click('#pcPlus');
+  await pg.click('#pcPrint');
   await tungguLayar('thanks');
   cek(await pg.isVisible('#thanksPhoto'), 'hasil foto tampil');
   cek(
@@ -197,6 +205,7 @@ async function main() {
     'pesan & foto tersimpan di HP',
     sesi.map(s => s.label),
   );
+  cek(sesi.find(s => s.label === 'photo').prints === 2, 'jumlah cetak (2) tercatat di sesi foto', sesi);
 
   console.log('\n▶ Admin');
   await pg.click('#btnGuestQrDone');
@@ -240,6 +249,42 @@ async function main() {
     'video pesan bisa diputar dari Riwayat',
   );
   await pg.click('.demo-rotate .btn');
+
+  console.log('\n▶ Album & huruf template');
+  const album = await pg.evaluate(async () => {
+    const c = await api.getCouples();
+    const r = await api.createAlbum(c.activeId, {});
+    const doc = document.querySelector('.demo-album iframe');
+    let tab = null;
+    // wait until the album script has run (its tabs get their click handler)
+    for (let i = 0; i < 50 && !(tab && tab.onclick); i++) {
+      await new Promise(ok => setTimeout(ok, 100));
+      tab = doc.contentDocument.querySelector('.tab[data-kind="photo"]');
+    }
+    if (tab) tab.click(); // the album opens on the video messages; photos are on their own tab
+    await new Promise(ok => setTimeout(ok, 300));
+    const imgs = [...doc.contentDocument.querySelectorAll('img')].map(i => i.src);
+    const st = await api.albumStatus(c.activeId);
+    document.querySelector('.demo-album .btn').click();
+    return { ok: r.ok, imgs, st, gone: !document.querySelector('.demo-album') };
+  });
+  cek(album.ok && album.imgs.some(u => u.startsWith('blob:')), 'Create album membuka album berisi foto tamu', album);
+  cek(album.st.made && album.st.sessions === 2 && album.gone, 'status album tersimpan, album bisa ditutup', album);
+  const huruf = fs.readFileSync(path.join(__dirname, '..', 'styles', 'fonts', 'GreatVibes.ttf'));
+  const font = await pg.evaluate(
+    async b => {
+      const r = await api.addFontFile('Great Vibes.ttf', new Uint8Array(b));
+      const bad = await api.addFontFile('bukan.ttf', new Uint8Array([1, 2, 3, 4]));
+      const f = await api.getFont(r.font.id);
+      return { family: r.font.family, list: await api.listFonts(), size: f.regular.length, bad: bad.error };
+    },
+    [...huruf],
+  );
+  cek(
+    font.family === 'Great Vibes' && font.list.length === 1 && font.size === huruf.length && font.bad,
+    'huruf upload tersimpan di HP dan bisa dipakai template (file bukan huruf ditolak)',
+    font,
+  );
 
   console.log('\n▶ Data demo from an older version (Indonesian names) is updated');
   await pg.evaluate(async () => {
